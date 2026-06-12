@@ -1,13 +1,22 @@
-// ====== KOTA MAKMUR — Data Game ======
-// Aturan pajak mengikuti UU HPP (tarif progresif PPh OP), PTKP, biaya jabatan,
-// NPPN (norma penghitungan), dan PPh Final UMKM PP 55/2022.
+// ====== TAXMIGO — Data Game ======
+// Materi & mekanisme mengikuti "MODUL VALIDASI MATERI TAXMIGO KPP":
+// UU HPP No. 7/2021 (tarif progresif 5 lapisan), PMK-101/PMK.010/2016 (PTKP),
+// PP 23/2018 (PPh Final UMKM 0,5%), PER-17/PJ/2015 (Norma), PMK 112/2022
+// (NIK = NPWP), dan Coretax DJP (berlaku mulai 1 Januari 2025).
 
 const TAX = {
-  PTKP_TK0: 54000000,           // PTKP TK/0 per tahun
-  BIAYA_JABATAN_RATE: 0.05,     // 5% dari bruto
-  BIAYA_JABATAN_MAX_BLN: 500000,// maks Rp500.000/bulan
-  NORMA: 0.5,                   // NPPN jasa kreatif ±50%
-  UMKM_RATE: 0.005,             // PPh Final UMKM 0,5%
+  PTKP: [
+    { id: 'TK0', label: 'TK/0 — Belum Menikah',        val: 54000000 },
+    { id: 'K0',  label: 'K/0 — Menikah, 0 Tanggungan', val: 58500000 },
+    { id: 'K1',  label: 'K/1 — Menikah, 1 Tanggungan', val: 63000000 },
+    { id: 'K2',  label: 'K/2 — Menikah, 2 Tanggungan', val: 67500000 },
+    { id: 'K3',  label: 'K/3 — Menikah, 3 Tanggungan', val: 72000000 },
+  ],
+  BIAYA_JABATAN_RATE: 0.05,  BIAYA_JABATAN_MAX: 6000000,  // 5% bruto, maks Rp6 jt/tahun (pegawai tetap)
+  BIAYA_PENSIUN_RATE: 0.05,  BIAYA_PENSIUN_MAX: 2400000,  // 5% bruto, maks Rp2,4 jt/tahun (pensiunan)
+  NORMA: 0.5,                // contoh norma 50% (tenaga ahli/pekerjaan bebas — PER-17/PJ/2015)
+  UMKM_RATE: 0.005,          // PPh Final UMKM 0,5% (PP 23/2018)
+  UMKM_BATAS_OMZET: 4800000000,
   BRACKETS: [
     { upTo: 60000000,   rate: 0.05 },
     { upTo: 250000000,  rate: 0.15 },
@@ -41,113 +50,299 @@ function rupiah(n) {
 function rnd(min, max) { return Math.round(min + Math.random() * (max - min)); }
 function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 
-const BULAN = ['Januari','Februari','Maret','April','Mei','Juni'];
-
-// ====== PERAN ======
-const ROLES = [
-  {
-    id: 'pegawai', nama: 'Pegawai Kantoran', pph: 'PPh 21',
-    sulit: 'Pemula', icon: 'briefcase', warna: '#33597f',
-    desc: 'Gaji tetap tiap bulan. PPh 21-mu dipotong perusahaan — tapi kamu wajib paham hitungannya dan tetap lapor SPT Tahunan.',
-    fakta: 'Karyawan berhak pengurang "biaya jabatan" 5% dari gaji bruto (maks Rp500 ribu/bulan).',
-    income(month) {
-      const gaji = 9000000;
-      const lines = [{ label: 'Gaji pokok + tunjangan', amt: gaji }];
-      if (month === 3) lines.push({ label: 'THR (Tunjangan Hari Raya)', amt: gaji });
-      if (month === 6) lines.push({ label: 'Bonus kinerja semester', amt: rnd(2000000, 4000000) });
-      return lines;
-    },
-  },
-  {
-    id: 'freelancer', nama: 'Freelancer Desain', pph: 'PPh 25 · Norma 50%',
-    sulit: 'Menengah', icon: 'laptop', warna: '#b3622e',
-    desc: 'Penghasilan naik-turun dari proyek klien. Kamu menghitung pajakmu sendiri memakai Norma (NPPN) dan menyetor angsuran PPh 25.',
-    fakta: 'Freelancer boleh memakai Norma Penghitungan (NPPN): penghasilan neto dianggap ±50% dari bruto.',
-    income() {
-      const n = rnd(2, 4);
-      const klien = ['Studio Branding', 'Toko Online "Berkah"', 'Kafe Senja', 'Startup EduTech', 'Penerbit Lokal', 'Agensi Iklan'];
-      const lines = [];
-      for (let i = 0; i < n; i++) lines.push({ label: 'Proyek — ' + pick(klien), amt: rnd(2500000, 6500000) });
-      return lines;
-    },
-  },
-  {
-    id: 'umkm', nama: 'Pemilik Warung Kopi', pph: 'PPh Final 0,5%',
-    sulit: 'Pemula+', icon: 'store', warna: '#3e7c52',
-    desc: 'Omzet harian dari warung kopimu. UMKM dengan omzet ≤ Rp4,8 M/tahun cukup bayar PPh Final 0,5% dari omzet tiap bulan.',
-    fakta: 'Sejak PP 55/2022, omzet Rp500 juta pertama WP orang pribadi UMKM bahkan bebas PPh!',
-    income(month) {
-      const omzet = rnd(26000000, 42000000) + month * 800000;
-      return [
-        { label: 'Omzet minuman & kopi', amt: Math.round(omzet * 0.7) },
-        { label: 'Omzet makanan ringan', amt: Math.round(omzet * 0.3) },
-      ];
-    },
-  },
-  {
-    id: 'influencer', nama: 'Konten Kreator', pph: 'PPh 25 · Norma 50%',
-    sulit: 'Mahir', icon: 'phone', warna: '#a8504f',
-    desc: 'Endorse dan AdSense yang bisa meledak sewaktu-waktu. Penghasilan paling fluktuatif — pajaknya juga paling menantang!',
-    fakta: 'Penghasilan endorse, AdSense, dan affiliate semuanya objek PPh — wajib dihitung dan dilaporkan.',
-    income(month) {
-      const lines = [
-        { label: 'Endorse brand', amt: rnd(5000000, 18000000) },
-        { label: 'AdSense / monetisasi', amt: rnd(2000000, 8000000) },
-      ];
-      if (Math.random() < 0.3 || month === 4) lines.push({ label: 'Konten VIRAL! Bonus endorse', amt: rnd(10000000, 25000000) });
-      return lines;
-    },
-  },
-];
-
-// ====== KEJADIAN BULANAN ======
-const EVENTS = {
-  umum: [
-    { t: 'Sosialisasi Pajak Gratis', d: 'Kantor pajak mengadakan kelas online gratis. Kamu ikut dan jadi makin paham!', tone: 'good', score: 150, xp: 40 },
-    { t: 'Lupa Password DJP Online', d: 'Untung bisa reset lewat email. Catat baik-baik ya — EFIN itu penting!', tone: 'info', score: 0, xp: 15 },
-    { t: 'Teman Bertanya Soal Pajak', d: 'Kamu menjelaskan cara lapor SPT ke temanmu. Berbagi ilmu = poin kesadaran!', tone: 'good', score: 120, xp: 30 },
-    { t: 'Servis Motor', d: 'Motor kesayangan harus turun mesin. Pengeluaran tak terduga…', tone: 'bad', wallet: -600000 },
-    { t: 'Hadiah Kuis Radio', d: 'Kamu menang kuis! Ingat: hadiah juga objek pajak lho (dipotong penyelenggara).', tone: 'good', wallet: 800000, xp: 20 },
-  ],
-  pegawai: [
-    { t: 'Lembur Proyek Besar', d: 'Uang lembur cair bulan ini. Lumayan!', tone: 'good', wallet: 900000 },
-    { t: 'Iuran Kantor', d: 'Patungan kado pernikahan rekan kerja satu divisi.', tone: 'bad', wallet: -250000 },
-    { t: 'Bukti Potong 1721-A1', d: 'HRD membagikan bukti potong pajakmu. Simpan — ini bekal lapor SPT Tahunan!', tone: 'info', score: 100, xp: 25 },
-  ],
-  freelancer: [
-    { t: 'Klien Telat Bayar', d: 'Invoice bulan lalu baru dibayar separuh. Arus kas seret…', tone: 'bad', wallet: -500000 },
-    { t: 'Repeat Order!', d: 'Klien lama puas dan kasih bonus tip.', tone: 'good', wallet: 1200000 },
-    { t: 'Beli Lisensi Software', d: 'Software desain langganan tahunan harus diperpanjang.', tone: 'bad', wallet: -800000 },
-  ],
-  umkm: [
-    { t: 'Harga Kopi Naik', d: 'Biaya bahan baku naik. Margin menipis bulan ini.', tone: 'bad', wallet: -700000 },
-    { t: 'Diliput Food Vlogger', d: 'Warungmu ramai diserbu pembeli baru!', tone: 'good', wallet: 1500000 },
-    { t: 'Pelatihan UMKM Naik Kelas', d: 'Dinas koperasi mengajakmu pelatihan pembukuan digital. Gratis!', tone: 'good', score: 130, xp: 35 },
-  ],
-  influencer: [
-    { t: 'Kena Algoritma', d: 'Jangkauan kontenmu anjlok bulan ini. AdSense menurun.', tone: 'bad', wallet: -900000 },
-    { t: 'Kolaborasi Kreator Besar', d: 'Kolab sukses! Follower dan tawaran endorse bertambah.', tone: 'good', wallet: 2000000 },
-    { t: 'Beli Lighting Baru', d: 'Upgrade peralatan studio demi kualitas konten.', tone: 'bad', wallet: -1100000 },
-  ],
+// ====== POIN & DANA PEMBANGUNAN (sistem gamifikasi sesuai modul validasi) ======
+const POIN = {
+  PERAN: 50,      // memilih peran +50 poin
+  MATERI: 50,     // membaca 1 modul materi +50 poin
+  KUIS: 150,      // menjawab kuis benar +150 poin per soal
+  HITUNG: 100,    // menyelesaikan simulasi perhitungan +100 poin
+  SORT_BENAR: 20, // bonus mini game sortir pajak
+};
+const FUND = {
+  PERAN: 70, MATERI: 50, HITUNG: 120, KUIS_BENAR: 35, MANFAAT: 100, SORT_BENAR: 10,
 };
 
-// ====== KUIS KILAT ======
-const QUIZ = [
-  { q: 'Berapa tarif PPh lapisan pertama (PKP s.d. Rp60 juta)?', o: ['5%', '11%', '15%', '25%'], a: 0, ex: 'Sesuai UU HPP, lapisan pertama Rp0–60 juta dikenai tarif 5%.' },
-  { q: 'Berapa PTKP setahun untuk wajib pajak lajang (TK/0)?', o: ['Rp36 juta', 'Rp54 juta', 'Rp60 juta', 'Rp4,5 juta'], a: 1, ex: 'PTKP TK/0 = Rp54 juta per tahun (Rp4,5 juta per bulan).' },
-  { q: 'Kapan batas akhir lapor SPT Tahunan orang pribadi?', o: ['31 Desember', '1 Januari', '31 Maret', '30 April'], a: 2, ex: 'SPT Tahunan OP paling lambat 31 Maret tahun berikutnya.' },
-  { q: 'Tarif PPh Final untuk UMKM (PP 55/2022) adalah…', o: ['0,5% dari omzet', '1% dari laba', '5% dari omzet', '10% dari laba'], a: 0, ex: 'UMKM beromzet ≤ Rp4,8 M/tahun cukup bayar 0,5% dari omzet bulanan.' },
-  { q: 'Denda telat lapor SPT Tahunan orang pribadi adalah…', o: ['Rp10.000', 'Rp100.000', 'Rp1.000.000', 'Tidak ada denda'], a: 1, ex: 'Sanksi administrasi telat lapor SPT OP = Rp100.000.' },
-  { q: 'Apa kepanjangan NPWP?', o: ['Nomor Pokok Wajib Pajak', 'Nomor Pajak Warga Pribadi', 'Nota Pembayaran Wajib Pajak', 'Nomor Pendaftaran WP'], a: 0, ex: 'NPWP = Nomor Pokok Wajib Pajak, identitas resmi wajib pajak.' },
-  { q: 'Lapor SPT secara online dilakukan lewat…', o: ['e-Commerce', 'DJP Online (e-Filing)', 'Mobile banking', 'Kantor pos'], a: 1, ex: 'e-Filing di djponline.pajak.go.id adalah kanal resmi lapor SPT.' },
-  { q: 'Biaya jabatan pegawai = 5% dari bruto, maksimal…', o: ['Rp100 ribu/bulan', 'Rp500 ribu/bulan', 'Rp1 juta/bulan', 'Tanpa batas'], a: 1, ex: 'Biaya jabatan maks Rp500 ribu/bulan (Rp6 juta/tahun).' },
-  { q: 'Gaji yang dikenai PPh 21 dihitung dari…', o: ['Penghasilan bruto langsung', 'Penghasilan Kena Pajak (setelah PTKP)', 'Saldo rekening', 'Total belanja'], a: 1, ex: 'Tarif progresif dikenakan atas PKP = neto setahun − PTKP.' },
-  { q: 'Norma (NPPN) untuk pekerja lepas jasa kreatif menganggap penghasilan neto sebesar…', o: ['±50% dari bruto', '100% dari bruto', '10% dari bruto', '75% dari bruto'], a: 0, ex: 'Dengan NPPN, freelancer menghitung neto ±50% dari penghasilan bruto.' },
-  { q: 'Jika PKP setahun Rp80 juta, lapisan tarif yang dipakai…', o: ['5% saja', '15% saja', '5% lalu 15%', '25%'], a: 2, ex: 'Rp60 juta pertama kena 5%, sisanya Rp20 juta kena 15%. Progresif!' },
-  { q: 'Uang pajak penghasilan yang terkumpul digunakan untuk…', o: ['Gaji direktur pajak saja', 'Sekolah, RS, jalan & layanan publik', 'Disimpan di bank', 'Dibagikan kembali tunai'], a: 1, ex: 'Pajak membiayai pendidikan, kesehatan, infrastruktur, dan subsidi.' },
+// ====== LEVEL (Pemula → Novice → Intermediate → Advanced → Expert → Master) ======
+const LEVELS = [
+  { min: 0,    nama: 'Pemula',       desc: 'Perjalanan belajar pajakmu baru dimulai!' },
+  { min: 300,  nama: 'Novice',       desc: 'Kamu mulai paham dasar-dasar PPh OP.' },
+  { min: 700,  nama: 'Intermediate', desc: 'Tarif progresif & PTKP sudah di genggamanmu.' },
+  { min: 1200, nama: 'Advanced',     desc: 'Perhitungan PPh bukan lagi hal menakutkan!' },
+  { min: 1800, nama: 'Expert',       desc: 'Kamu layak membantu WP lain memahami pajak.' },
+  { min: 2500, nama: 'Master',       desc: 'Master Coretax & PPh OP — luar biasa!' },
+];
+function getLevelIdx(score) {
+  let i = 0;
+  for (let k = 0; k < LEVELS.length; k++) if (score >= LEVELS[k].min) i = k;
+  return i;
+}
+
+// ====== BADGE & REWARD ======
+const BADGES = [
+  { id: 'peran',   nama: 'Identitas WP',     icon: '🎭', desc: 'Memilih peran wajib pajak',            check: (g) => !!g.role },
+  { id: 'hitung',  nama: 'Kalkulator Andal', icon: '🧮', desc: 'Menyelesaikan simulasi perhitungan PPh', check: (g) => g.hitungDone },
+  { id: 'materi',  nama: 'Kutu Buku Pajak',  icon: '📚', desc: 'Membaca kelima modul materi',          check: (g) => (g.materiRead || []).length >= 5 },
+  { id: 'kuis',    nama: 'Penakluk Kuis',    icon: '🎯', desc: 'Menyelesaikan kuis 10 soal',           check: (g) => g.kuisDone },
+  { id: 'combo',   nama: 'Combo Master',     icon: '🔥', desc: 'Menjawab benar 10/10 soal kuis',       check: (g) => g.kuisBenar >= 10 },
+  { id: 'manfaat', nama: 'Visioner Pajak',   icon: '🌟', desc: 'Memahami manfaat pajak untuk masa depan', check: (g) => g.manfaatRead },
+  { id: 'kota',    nama: 'Arsitek Kota',     icon: '🏙️', desc: 'Membangun 8 fasilitas publik di kota', check: (g) => g.built >= 8 },
 ];
 
-// ====== SORTIR PAJAK ======
+// ====== 6 PERAN (sesuai modul validasi: pegawai tetap, freelancer, UMKM,
+//        tenaga ahli, pisah harta/MT, pensiunan) ======
+const ROLES = [
+  {
+    id: 'pegawai', nama: 'Pegawai Tetap', chip: 'PPh 21', chip2: 'SPT Tahunan OP',
+    icon: 'briefcase', warna: '#33597f', metode: 'jabatan',
+    desc: 'Gaji tetap bulanan, PPh 21 dipotong pemberi kerja. Kamu tetap wajib paham hitungannya dan lapor SPT Tahunan.',
+    fakta: 'Pegawai tetap berhak pengurang "biaya jabatan" 5% dari bruto, maksimal Rp6 juta per tahun.',
+  },
+  {
+    id: 'freelancer', nama: 'Freelancer', chip: 'Norma NPPN', chip2: 'SPT Tahunan OP',
+    icon: 'laptop', warna: '#b3622e', metode: 'norma',
+    desc: 'Pekerja lepas dengan penghasilan dari berbagai klien. Penghasilan neto dihitung memakai Norma (NPPN).',
+    fakta: 'Persentase norma berbeda per jenis pekerjaan & lokasi — diatur PER-17/PJ/2015 (contoh simulasi: 50%).',
+  },
+  {
+    id: 'umkm', nama: 'Pelaku UMKM', chip: 'PPh Final 0,5%', chip2: 'PP 23/2018',
+    icon: 'store', warna: '#3e7c52', metode: 'final',
+    desc: 'Omzet ≤ Rp4,8 miliar/tahun cukup bayar PPh Final 0,5% dari omzet — tanpa perlu menghitung PKP.',
+    fakta: 'PPh Final UMKM berlaku maksimal 7 tahun bagi WP orang pribadi (PP 23/2018).',
+  },
+  {
+    id: 'ahli', nama: 'Tenaga Ahli', chip: 'Norma / Pembukuan', chip2: 'PER-17/PJ/2015',
+    icon: 'cross', warna: '#7e57a8', metode: 'norma',
+    desc: 'Dokter, pengacara, akuntan, konsultan. Penghasilan neto dihitung dengan norma (contoh: 50% × omzet).',
+    fakta: 'Pengguna norma wajib memberitahu KPP dalam 3 bulan pertama tahun pajak.',
+  },
+  {
+    id: 'pisah', nama: 'Pisah Harta / MT', chip: 'SPT Terpisah', chip2: 'UU HPP Ps. 8',
+    icon: 'rings', warna: '#a8504f', metode: 'pisah',
+    desc: 'Suami-istri dengan perjanjian pisah harta, atau istri Memilih Terpisah (MT) dengan NPWP sendiri. Masing-masing lapor SPT.',
+    fakta: 'Saat pisah harta/MT, masing-masing memakai PTKP pribadi & tanggungan anak hanya di satu pihak.',
+  },
+  {
+    id: 'pensiunan', nama: 'Pensiunan', chip: 'Biaya Pensiun', chip2: 'SPT via Coretax',
+    icon: 'cane', warna: '#5d7d46', metode: 'pensiun',
+    desc: 'Uang pensiun & penghasilan pasif. Berhak pengurang biaya pensiun 5% dari bruto, maksimal Rp2,4 juta/tahun.',
+    fakta: 'Penerima pensiun berkala tetap wajib lapor SPT Tahunan — kini lebih mudah lewat Coretax.',
+  },
+];
+
+// ====== 5 MODUL MATERI (sesuai modul validasi) ======
+const MATERI = [
+  {
+    id: 'mat1', icon: '📊', warna: '#33597f',
+    judul: 'Tarif PPh Progresif & Biaya Pengurang',
+    sub: 'UU HPP No. 7/2021 · Berlaku sejak tahun pajak 2022',
+    tags: ['📈 Tarif Progresif', '✅ UU HPP 2021', '🕌 Zakat'],
+    blocks: [
+      { p: 'Pajak Penghasilan Orang Pribadi bersifat progresif — semakin tinggi penghasilan, semakin tinggi tarifnya. Prinsip ini disebut "ability to pay".' },
+      { h: 'Lapisan Tarif PPh OP (UU HPP No. 7 Tahun 2021):' },
+      { ul: [
+        'PKP s.d. Rp60 juta → 5%',
+        'PKP Rp60 jt – Rp250 jt → 15%',
+        'PKP Rp250 jt – Rp500 jt → 25%',
+        'PKP Rp500 jt – Rp5 miliar → 30%',
+        'PKP > Rp5 miliar → 35% (lapisan baru dari UU HPP 2021)',
+      ] },
+      { h: 'Biaya Pengurang Sebelum PTKP:' },
+      { ul: [
+        'Biaya Jabatan: 5% × bruto, maks Rp6.000.000/tahun (Rp500.000/bulan) — khusus pegawai tetap',
+        'Biaya Pensiun: 5% × bruto, maks Rp2.400.000/tahun — untuk penerima pensiun',
+        'Iuran Pensiun & JHT yang dibayar pegawai sendiri ke dana pensiun resmi dapat dikurangkan dari bruto',
+        'Zakat Penghasilan ke BAZNAS/LAZ resmi mengurangi penghasilan neto (UU HPP Ps. 9 ayat 1g)',
+      ] },
+    ],
+  },
+  {
+    id: 'mat2', icon: '💳', warna: '#3e7c52',
+    judul: 'PTKP, PKP & Pisah Harta',
+    sub: 'PMK-101/PMK.010/2016 · UU HPP Pasal 7 & 8',
+    tags: ['✅ PTKP 2016–2024', '👨‍👩‍👧 Syarat Tanggungan', '💑 Pisah Harta'],
+    blocks: [
+      { p: 'PTKP (Penghasilan Tidak Kena Pajak) adalah batas penghasilan yang tidak dikenakan pajak, diatur PMK-101/PMK.010/2016.' },
+      { h: 'Besaran PTKP per tahun:' },
+      { ul: [
+        'WP sendiri: Rp54.000.000 (TK/0)',
+        'Tambahan status menikah: Rp4.500.000',
+        'Tambahan tiap tanggungan (maks 3 orang): Rp4.500.000/orang',
+        'Contoh: K/3 = Rp54 jt + Rp4,5 jt + (3 × Rp4,5 jt) = Rp72.000.000',
+      ] },
+      { h: 'Siapa yang boleh menjadi tanggungan? (UU PPh Pasal 7)' },
+      { ul: [
+        'Boleh: anak kandung/angkat yang belum menikah & tak berpenghasilan, orang tua/mertua yang ditanggung penuh, saudara sedarah garis lurus tanpa penghasilan',
+        'Tidak boleh: anggota keluarga yang berpenghasilan sendiri, anak yang sudah menikah, ipar/sepupu, serta istri ber-NPWP sendiri (MT)',
+      ] },
+      { h: 'Pisah Harta / Memilih Terpisah (MT) — UU HPP Pasal 8:' },
+      { ul: [
+        'Berlaku jika ada perjanjian pisah harta tertulis, ATAU istri memilih melaksanakan kewajiban pajak sendiri (MT)',
+        'Masing-masing lapor SPT dengan NPWP sendiri',
+        'Masing-masing hanya mendapat PTKP pribadi (Rp54 jt); tanggungan anak dicatat di salah satu pihak saja',
+      ] },
+      { note: 'Rumus: Penghasilan Neto − PTKP = PKP (Penghasilan Kena Pajak). PKP inilah yang dikenai tarif progresif.' },
+    ],
+  },
+  {
+    id: 'mat3', icon: '📋', warna: '#b3622e',
+    judul: 'Formulir SPT & Cara Lapor Pajak',
+    sub: 'Coretax DJP 2025 · Batas Waktu & Sanksi UU KUP',
+    tags: ['🖥️ Coretax DJP', '⚠️ Sanksi KUP'],
+    blocks: [
+      { h: 'Pelaporan SPT Tahunan OP via Coretax DJP:' },
+      { p: 'Sejak Coretax DJP diluncurkan 1 Januari 2025, pelaporan SPT Tahunan dilakukan melalui platform Coretax. Formulir 1770, 1770S, dan 1770SS kini terintegrasi dalam antarmuka digital Coretax.' },
+      { ul: [
+        'Akses di coretaxdjp.pajak.go.id atau aplikasi mobile DJP',
+        'Login dengan NIK/NPWP 16 digit + password + kode otorisasi',
+        'Data bukti potong (e-Bupot) tersedia otomatis — tinggal verifikasi, lengkapi, dan submit',
+      ] },
+      { h: 'Batas Waktu Pelaporan:' },
+      { ul: [
+        'SPT Tahunan Orang Pribadi → paling lambat 31 Maret tahun berikutnya',
+        'SPT Tahunan Badan → paling lambat 30 April',
+      ] },
+      { h: 'Sanksi Pajak (UU KUP):' },
+      { ul: [
+        'Terlambat lapor SPT Tahunan OP: denda Rp100.000',
+        'Terlambat lapor SPT Tahunan Badan: denda Rp1.000.000',
+        'Terlambat bayar: bunga sesuai suku bunga acuan Menteri Keuangan (per bulan)',
+      ] },
+    ],
+  },
+  {
+    id: 'mat4', icon: '🏪', warna: '#7e57a8',
+    judul: 'PPh Final UMKM & Norma Penghasilan',
+    sub: 'PP 23/2018 · PER-17/PJ/2015',
+    tags: ['🏪 UMKM 0,5%', '📊 Norma NPPN'],
+    blocks: [
+      { h: 'PPh Final UMKM (PP No. 23 Tahun 2018):' },
+      { ul: [
+        'Tarif 0,5% dari omzet bruto — tidak perlu menghitung PKP',
+        'Berlaku untuk WP dengan omzet ≤ Rp4,8 miliar/tahun',
+        'Masa berlaku: WP OP 7 tahun, CV/Firma 4 tahun, PT 3 tahun',
+        'Dibayar per bulan via e-Billing / Coretax',
+      ] },
+      { h: 'Norma Penghitungan Penghasilan Neto (NPPN):' },
+      { ul: [
+        'Untuk WP OP pekerjaan bebas/usaha beromzet < Rp4,8 M yang tidak menyelenggarakan pembukuan',
+        'Persentase norma berbeda per jenis pekerjaan & lokasi (PER-17/PJ/2015) — contoh sebagian tenaga ahli: 50% × omzet',
+        'Wajib memberitahu KPP dalam 3 bulan pertama tahun pajak',
+      ] },
+    ],
+  },
+  {
+    id: 'mat5', icon: '💻', warna: '#2a7d83',
+    judul: 'Coretax DJP & Digitalisasi Pajak',
+    sub: 'NIK = NPWP (PMK 112/2022) · Coretax DJP 2025',
+    tags: ['💻 Coretax', '🆔 NIK=NPWP', '📱 Digitalisasi'],
+    blocks: [
+      { h: 'NIK sebagai NPWP (PMK No. 112/PMK.03/2022):' },
+      { ul: [
+        'Mulai 1 Januari 2024, NIK (16 digit KTP) resmi menjadi NPWP bagi seluruh WP OP penduduk Indonesia',
+        'Menggantikan NPWP 15 digit lama secara penuh',
+        'Aktivasi di coretaxdjp.pajak.go.id atau KPP terdekat',
+      ] },
+      { h: 'Coretax DJP — Sistem Pajak Generasi Baru (mulai 1 Januari 2025):' },
+      { ul: [
+        'Terintegrasi dengan Dukcapil, BPJS, perbankan, dan sistem pemerintah lain',
+        'Fitur: lapor SPT, e-Billing, e-Faktur, e-Objection, pendaftaran NPWP online, notifikasi otomatis',
+      ] },
+      { h: '7 Langkah Lapor SPT via Coretax:' },
+      { ul: [
+        '1. Buka coretaxdjp.pajak.go.id atau aplikasi mobile DJP',
+        '2. Login dengan NIK/NPWP + password / kode otorisasi',
+        '3. Pilih menu Lapor SPT → SPT Tahunan OP',
+        '4. Sistem otomatis mengambil data e-Bupot & pihak ketiga',
+        '5. Verifikasi data, isi kekurangan, hitung PPh terutang',
+        '6. Bayar via e-Billing jika kurang bayar',
+        '7. Submit → BPE (Bukti Penerimaan Elektronik) otomatis terbit',
+      ] },
+    ],
+  },
+];
+
+// ====== 10 SOAL KUIS (+150 poin per jawaban benar, combo untuk jawaban beruntun) ======
+const SOAL = [
+  {
+    q: 'Berdasarkan UU HPP No. 7 Tahun 2021, tarif PPh Orang Pribadi untuk PKP sampai dengan Rp60.000.000 (Lapisan 1) adalah…',
+    o: ['2%', '5%', '10%', '15%'], a: 1, kat: 'Tarif Progresif',
+    ex: 'Lapisan pertama tarif progresif PPh OP sesuai UU HPP No. 7/2021 adalah 5%, berlaku untuk PKP s.d. Rp60 juta per tahun (sejak tahun pajak 2022).',
+  },
+  {
+    q: 'UU HPP No. 7 Tahun 2021 menambahkan lapisan tarif kelima PPh OP. Tarif untuk PKP di atas Rp5 miliar adalah…',
+    o: ['25%', '30%', '35%', '40%'], a: 2, kat: 'Tarif Progresif',
+    ex: 'UU HPP menambah lapisan ke-5 sebesar 35% untuk PKP di atas Rp5 miliar. Sebelumnya hanya ada 4 lapisan dengan tarif tertinggi 30%.',
+  },
+  {
+    q: 'Dalam sistem tarif progresif PPh OP (UU HPP No. 7/2021), berapa tarif untuk lapisan PKP Rp60 juta s.d. Rp250 juta?',
+    o: ['5%', '10%', '15%', '25%'], a: 2, kat: 'Tarif Progresif',
+    ex: 'Lapisan kedua tarif progresif PPh OP adalah 15%, berlaku untuk PKP antara Rp60 juta hingga Rp250 juta.',
+  },
+  {
+    q: 'Besaran PTKP untuk Wajib Pajak lajang (TK/0) sesuai PMK-101/PMK.010/2016 yang masih berlaku adalah…',
+    o: ['Rp36.000.000', 'Rp48.000.000', 'Rp54.000.000', 'Rp60.000.000'], a: 2, kat: 'PTKP',
+    ex: 'PTKP TK/0 = Rp54.000.000 per tahun berdasarkan PMK-101/PMK.010/2016 — PTKP dasar untuk WP belum menikah tanpa tanggungan.',
+  },
+  {
+    q: 'Besaran tambahan PTKP karena status menikah berdasarkan PMK-101/PMK.010/2016 adalah…',
+    o: ['Rp3.000.000', 'Rp4.500.000', 'Rp6.000.000', 'Rp9.000.000'], a: 1, kat: 'PTKP',
+    ex: 'Tambahan PTKP karena menikah adalah Rp4.500.000/tahun, sehingga PTKP K/0 = Rp54 jt + Rp4,5 jt = Rp58.500.000.',
+  },
+  {
+    q: 'Besaran tambahan PTKP untuk setiap tanggungan berdasarkan PMK-101/PMK.010/2016 adalah… dengan maksimal tanggungan…',
+    o: ['Rp3.000.000, maks 3 orang', 'Rp4.500.000, maks 3 orang', 'Rp4.500.000, maks 4 orang', 'Rp6.000.000, maks 3 orang'], a: 1, kat: 'PTKP',
+    ex: 'Tiap tanggungan menambah PTKP Rp4.500.000, maksimal 3 orang. PTKP K/3 = Rp54 jt + Rp4,5 jt + (3 × Rp4,5 jt) = Rp72.000.000.',
+  },
+  {
+    q: 'Biaya jabatan yang dapat dikurangkan dari penghasilan bruto pegawai tetap adalah… dengan batas maksimum per tahun…',
+    o: ['5%, maks Rp4.000.000', '5%, maks Rp6.000.000', '10%, maks Rp6.000.000', '10%, maks Rp12.000.000'], a: 1, kat: 'Biaya Jabatan',
+    ex: 'Biaya jabatan = 5% × bruto, maks Rp6.000.000/tahun (Rp500.000/bulan) khusus pegawai tetap — pengurang sebelum PTKP untuk menghitung PKP.',
+  },
+  {
+    q: 'Zakat penghasilan yang dibayarkan ke BAZNAS/LAZ resmi dalam perhitungan PPh OP berfungsi sebagai…',
+    o: ['Penambah Penghasilan Kena Pajak', 'Pengurang penghasilan neto', 'Tidak berpengaruh pada PPh', 'Pengurang langsung PPh terutang'], a: 1, kat: 'Zakat & PKP',
+    ex: 'Berdasarkan UU HPP Pasal 9 ayat (1) huruf g, zakat ke BAZNAS/LAZ resmi mengurangi penghasilan neto, sehingga PKP dan PPh terutang ikut turun.',
+  },
+  {
+    q: 'Berdasarkan UU HPP Pasal 8 ayat (2), kondisi yang mewajibkan suami-istri melaporkan SPT secara terpisah dengan NPWP masing-masing adalah…',
+    o: ['Jika penghasilan suami lebih kecil dari istri', 'Jika memiliki perjanjian pisah harta tertulis atau istri memilih MT', 'Jika keduanya ASN / pegawai negeri', 'Jika memiliki anak lebih dari 2'], a: 1, kat: 'Pisah Harta / MT',
+    ex: 'Pisah harta/MT berlaku jika: (1) ada perjanjian pisah harta tertulis, atau (2) istri Memilih Terpisah (MT). Masing-masing lapor SPT dengan NPWP sendiri.',
+  },
+  {
+    q: 'Saat suami-istri pisah harta / Memilih Terpisah (MT), bagaimana ketentuan PTKP masing-masing pihak?',
+    o: ['Keduanya tetap mendapat PTKP K/0 penuh', 'Masing-masing hanya PTKP pribadi (Rp54 jt) dan tanggungan anak hanya di satu pihak', 'Suami mendapat PTKP ganda, istri tidak mendapat PTKP', 'Tidak ada PTKP karena pisah harta'], a: 1, kat: 'Pisah Harta / MT',
+    ex: 'Saat pisah harta/MT masing-masing hanya mendapat PTKP pribadi Rp54 juta. Tanggungan anak hanya boleh dicatat di salah satu pihak (UU HPP Pasal 8 ayat 2).',
+  },
+];
+
+// ====== MANFAAT PAJAK UNTUK MASA DEPAN (7 sektor) ======
+const MANFAAT = [
+  { icon: '🏫', nama: 'Pendidikan Berkualitas', tag: '🎓 20% APBN',
+    desc: 'Dana BOS, beasiswa KIP, pembangunan sekolah & universitas negeri. Anggaran pendidikan minimal 20% APBN bersumber dari pajak.' },
+  { icon: '🏥', nama: 'Layanan Kesehatan & JKN', tag: '🩺 BPJS Subsidi',
+    desc: 'Subsidi BPJS Kesehatan keluarga tidak mampu, pembangunan puskesmas & RSUD, serta pengadaan vaksin nasional.' },
+  { icon: '🛣️', nama: 'Infrastruktur & Konektivitas', tag: '🏗️ Infrastruktur',
+    desc: 'Jalan tol, jembatan, pelabuhan, bandara, dan kereta cepat — mempercepat ekonomi dan membuka lapangan kerja.' },
+  { icon: '🛡️', nama: 'Keamanan & Pertahanan', tag: '🛡️ Pertahanan',
+    desc: 'Anggaran TNI/Polri menjaga keamanan wilayah, perbatasan, dan ketertiban masyarakat — fondasi investasi dan kemakmuran.' },
+  { icon: '🤝', nama: 'Perlindungan Sosial & PKH', tag: '🤝 PKH & Bansos',
+    desc: 'Program Keluarga Harapan, bansos, subsidi pangan, dan BLT — melindungi masyarakat rentan dan mengurangi kesenjangan.' },
+  { icon: '🌱', nama: 'Lingkungan & Energi Hijau', tag: '♻️ Green Economy',
+    desc: 'Subsidi energi terbarukan, reforestasi, pengelolaan sampah nasional, dan adaptasi perubahan iklim.' },
+  { icon: '💼', nama: 'Pengembangan UMKM & Digitalisasi', tag: '🚀 UMKM & Digital',
+    desc: 'Insentif pajak UMKM (0,5% — PP 23/2018), pembiayaan KUR, dan digitalisasi layanan publik termasuk Coretax DJP.' },
+];
+
+// ====== ALUR RESMI LAPOR SPT VIA CORETAX (5 langkah — layar Hasil) ======
+const ALUR_CORETAX = [
+  { t: 'Siapkan Dokumen', d: 'Bukti potong 1721-A1/A2, data penghasilan, NIK (NPWP), rekening bank, dan data zakat jika ada.' },
+  { t: 'Login Coretax DJP', d: 'Buka coretaxdjp.pajak.go.id, login dengan NIK/NPWP + kode otorisasi.' },
+  { t: 'Isi & Verifikasi Data SPT', d: 'Data e-Bupot sudah otomatis tersedia. Verifikasi penghasilan, pengurang, dan kredit pajak (PPh 21).' },
+  { t: 'Bayar (jika Kurang Bayar)', d: 'Buat kode bayar via e-Billing di Coretax. Bayar di bank/ATM/m-banking sebelum 31 Maret.' },
+  { t: 'Submit & Simpan BPE', d: 'Submit SPT lalu simpan Bukti Penerimaan Elektronik (BPE) sebagai bukti sah pelaporan.' },
+];
+
+// ====== SORTIR PAJAK (mini game bonus) ======
 const SORT_BUCKETS = [
   { id: 'pph', label: 'PPh', sub: 'Pajak Penghasilan' },
   { id: 'ppn', label: 'PPN', sub: 'Pajak Pertambahan Nilai' },
@@ -165,73 +360,44 @@ const SORT_ITEMS = [
   { t: 'Langganan streaming film', b: 'ppn', ex: 'Layanan digital luar negeri pun dipungut PPN.' },
 ];
 
-// ====== GEDUNG KOTA ======
+// ====== GEDUNG KOTA (dibangun dengan dana pembangunan dari aktivitas belajar) ======
 const BUILDINGS = [
-  { id: 'taman',   nama: 'Taman Kota',     cost: 130, desc: 'Ruang hijau untuk warga bersantai.' },
-  { id: 'sekolah', nama: 'Sekolah Dasar',  cost: 130, desc: 'Pendidikan gratis berkualitas.' },
-  { id: 'puskes',  nama: 'Puskesmas',      cost: 140, desc: 'Layanan kesehatan terjangkau.' },
-  { id: 'perpus',  nama: 'Perpustakaan',   cost: 140, desc: 'Jendela ilmu warga kota.' },
-  { id: 'pasar',   nama: 'Pasar Rakyat',   cost: 150, desc: 'Ekonomi warga makin berputar.' },
-  { id: 'rs',      nama: 'Rumah Sakit',    cost: 150, desc: 'Fasilitas kesehatan rujukan.' },
-  { id: 'kampus',  nama: 'Universitas',    cost: 160, desc: 'Mencetak generasi unggul.' },
-  { id: 'stadion', nama: 'Stadion',        cost: 160, desc: 'Kebanggaan olahraga kota!' },
+  { id: 'taman',   nama: 'Taman Kota',     cost: 70,  desc: 'Ruang hijau untuk warga bersantai.' },
+  { id: 'sekolah', nama: 'Sekolah Dasar',  cost: 75,  desc: 'Pendidikan gratis berkualitas.' },
+  { id: 'puskes',  nama: 'Puskesmas',      cost: 80,  desc: 'Layanan kesehatan terjangkau.' },
+  { id: 'perpus',  nama: 'Perpustakaan',   cost: 85,  desc: 'Jendela ilmu warga kota.' },
+  { id: 'pasar',   nama: 'Pasar Rakyat',   cost: 90,  desc: 'Ekonomi warga makin berputar.' },
+  { id: 'rs',      nama: 'Rumah Sakit',    cost: 95,  desc: 'Fasilitas kesehatan rujukan.' },
+  { id: 'kampus',  nama: 'Universitas',    cost: 100, desc: 'Mencetak generasi unggul.' },
+  { id: 'stadion', nama: 'Stadion',        cost: 110, desc: 'Kebanggaan olahraga kota!' },
 ];
 
-// Padanan "pajakmu jadi apa" — untuk narasi
-const EQUIV = [
-  { per: 15000,  label: 'porsi makan bergizi gratis anak sekolah' },
-  { per: 120000, label: 'buku pelajaran untuk siswa' },
-  { per: 350000, label: 'meter aspal jalan desa' },
-  { per: 900000, label: 'paket imunisasi lengkap balita' },
+// ====== DEKORASI (dibeli dengan dana pembangunan) ======
+const DECOR = [
+  { id: 'pohon',     nama: 'Pohon Rindang', harga: 40,  desc: 'Penghijauan kota — sejuk dipandang.' },
+  { id: 'taman2',    nama: 'Taman Mini',    harga: 60,  desc: 'Taman kecil tempat warga bersantai.' },
+  { id: 'airmancur', nama: 'Air Mancur',    harga: 90,  desc: 'Ikon kota yang menawan!' },
 ];
 
 // ====== TIPS MASKOT ======
 const TIPS = [
-  'NPWP itu seperti KTP-nya wajib pajak. Daftar sekali, berlaku seumur hidup!',
-  'Lapor SPT itu GRATIS lho — yang kena denda justru kalau telat lapor.',
-  'Simpan EFIN-mu baik-baik. Itu kunci masuk ke DJP Online.',
-  'Punya tanggungan keluarga? PTKP-mu lebih besar, pajakmu lebih kecil.',
+  'Mulai 1 Januari 2024, NIK kamu resmi menjadi NPWP. Aktivasi di coretaxdjp.pajak.go.id!',
+  'Lapor SPT itu GRATIS lho — yang kena denda justru kalau telat lapor (Rp100.000 untuk OP).',
+  'SPT Tahunan Orang Pribadi paling lambat dilaporkan 31 Maret tahun berikutnya.',
+  'Punya tanggungan keluarga? PTKP-mu lebih besar, pajakmu lebih kecil. Maksimal 3 tanggungan!',
   'Lapor pajak ≠ bayar pajak. Bisa saja SPT-mu nihil, tapi tetap wajib lapor!',
-  'Tarif progresif itu adil: yang berpenghasilan kecil bayar persen kecil.',
-  'Pembukuan rapi tiap bulan bikin lapor SPT Tahunan jadi 10 menit saja.',
-  'Pegawai: minta bukti potong 1721-A1 dari HRD tiap awal tahun.',
-  'Omzet Rp500 juta pertama UMKM orang pribadi bebas PPh. Keren kan?',
+  'Tarif progresif itu adil: yang berpenghasilan kecil bayar persen kecil. Itu prinsip ability to pay.',
+  'Zakat ke BAZNAS/LAZ resmi bisa mengurangi penghasilan neto-mu. Simpan bukti setornya!',
+  'Pegawai: minta bukti potong 1721-A1 dari HRD tiap awal tahun — bekal lapor SPT.',
+  'UMKM beromzet ≤ Rp4,8 M cukup bayar PPh Final 0,5% dari omzet. Ringan kan?',
+  'Di Coretax, data bukti potongmu (e-Bupot) sudah terisi otomatis — tinggal verifikasi & submit!',
   'Setiap rupiah pajakmu kembali sebagai jalan, sekolah, dan rumah sakit.',
-  'e-Filing bisa dari HP! Tidak perlu antre di kantor pajak lagi.',
-];
-
-// ====== DEKORASI (dibeli dengan uang dompet) ======
-const DECOR = [
-  { id: 'pohon',     nama: 'Pohon Rindang', harga: 350000,  desc: 'Penghijauan kota — sejuk dipandang.' },
-  { id: 'taman2',    nama: 'Taman Mini',    harga: 900000,  desc: 'Taman kecil tempat warga bersantai.' },
-  { id: 'airmancur', nama: 'Air Mancur',    harga: 1800000, desc: 'Ikon kota yang menawan!' },
-];
-
-// ====== PERINGKAT ======
-const RANKS = [
-  { min: 0,    nama: 'Warga Baru',           desc: 'Perjalanan sadar pajakmu baru dimulai.' },
-  { min: 1600, nama: 'Wajib Pajak Pemula',   desc: 'Kamu mulai paham hak & kewajibanmu.' },
-  { min: 3000, nama: 'Wajib Pajak Tertib',   desc: 'Lapor tepat waktu, hitung dengan benar!' },
-  { min: 4400, nama: 'Pahlawan Pajak',       desc: 'Kontribusimu nyata membangun kota.' },
-  { min: 5600, nama: 'Duta Pajak Digital',   desc: 'Teladan kepatuhan! Ajak warga lain sadar pajak.' },
-];
-function getRank(score) {
-  let r = RANKS[0];
-  for (const x of RANKS) if (score >= x.min) r = x;
-  return r;
-}
-
-// ====== KOMUNITAS (BOT) ======
-const BOT_TEAMS = [
-  { nama: 'Kel. Maju Jaya',    base: 1350 },
-  { nama: 'Desa Sumber Rejeki',base: 1180 },
-  { nama: 'Kec. Harapan Baru', base: 990 },
-  { nama: 'RW 05 Mekarsari',   base: 870 },
-  { nama: 'Kampung Digital',   base: 1260 },
+  'Setelah submit SPT di Coretax, simpan BPE (Bukti Penerimaan Elektronik) sebagai bukti sah.',
 ];
 
 Object.assign(window, {
-  TAX, hitungProgresif, rupiah, rnd, pick, BULAN,
-  ROLES, EVENTS, QUIZ, SORT_BUCKETS, SORT_ITEMS,
-  BUILDINGS, EQUIV, RANKS, getRank, BOT_TEAMS, TIPS, DECOR,
+  TAX, hitungProgresif, rupiah, rnd, pick,
+  POIN, FUND, LEVELS, getLevelIdx, BADGES,
+  ROLES, MATERI, SOAL, MANFAAT, ALUR_CORETAX,
+  SORT_BUCKETS, SORT_ITEMS, BUILDINGS, DECOR, TIPS,
 });

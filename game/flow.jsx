@@ -1,165 +1,271 @@
-// ====== KOTA MAKMUR — Alur Bulanan & Akhir ======
+// ====== TAXMIGO — Modul Materi, Manfaat Pajak & Hasil Pencapaian ======
 
-// ---------- TERIMA PENGHASILAN ----------
-function IncomeModal({ month, lines, onDone }) {
-  const total = lines.reduce((s, l) => s + l.amt, 0);
-  const [taken, setTaken] = React.useState(() => lines.map(() => false));
-  const allTaken = taken.every(Boolean);
-  const btnRef = React.useRef(null);
+// ---------- MODUL MATERI (5 modul, +50 poin per modul dibaca) ----------
+function MateriBlocks({ blocks }) {
+  return (
+    <div style={{ display: 'grid', gap: 8 }}>
+      {blocks.map((bl, i) => {
+        if (bl.h) return <p key={i} style={{ fontWeight: 800, fontSize: 14, color: 'var(--navy-deep)', marginTop: 4 }}>{bl.h}</p>;
+        if (bl.ul) return (
+          <ul key={i} style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 4 }}>
+            {bl.ul.map((li, j) => <li key={j} style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--ink-soft)', lineHeight: 1.55 }}>{li}</li>)}
+          </ul>
+        );
+        if (bl.note) return (
+          <div key={i} style={{ background: 'var(--green-soft)', borderRadius: 12, padding: '10px 14px' }}>
+            <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--green-deep)', lineHeight: 1.55 }}>📌 {bl.note}</p>
+          </div>
+        );
+        return <p key={i} style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--ink-soft)', lineHeight: 1.6 }}>{bl.p}</p>;
+      })}
+    </div>
+  );
+}
 
-  function take(i, e) {
-    if (taken[i]) return;
-    flyCoins(e.currentTarget, '#hud-wallet', 5);
-    setTaken((t) => t.map((v, j) => (j === i ? true : v)));
+function MateriScreen({ g, onRead, onBack }) {
+  const [open, setOpen] = React.useState(null);
+  const read = g.materiRead || [];
+
+  function toggle(m) {
+    const willOpen = open !== m.id;
+    setOpen(willOpen ? m.id : null);
+    if (willOpen) {
+      Sfx.pop();
+      if (!read.includes(m.id)) onRead(m.id);
+    }
   }
 
   return (
-    <Modal label="Terima Penghasilan">
-      <span className="chip">Pemasukan · {BULAN[month - 1]}</span>
-      <h2 style={{ fontSize: 24, margin: '10px 0 4px' }}>Penghasilanmu sudah cair! 💸</h2>
-      <p className="tiny" style={{ marginBottom: 14 }}>Ketuk tiap pemasukan untuk mengumpulkannya ke dompetmu.</p>
-      <div style={{ display: 'grid', gap: 6, marginBottom: 16 }}>
-        {lines.map((l, i) => (
-          <div key={i} className={`calc-row income-row ${taken[i] ? 'taken' : ''}`}
-            style={{ animationDelay: `${0.12 + i * 0.14}s` }}
-            onClick={(e) => take(i, e)}>
-            <span>{taken[i] ? '✓ ' : ''}{l.label}</span><span className="val">{rupiah(l.amt)}</span>
+    <div className="screen" data-screen-label="Modul Materi" style={{ maxWidth: 720 }}>
+      <div style={{ textAlign: 'center', margin: '8px 0 18px' }}>
+        <span className="chip">📚 Modul Materi PPh OP</span>
+        <h1 style={{ fontSize: 'clamp(26px, 5vw, 36px)', margin: '10px 0 6px', color: 'var(--navy-deep)' }}>5 Modul Perpajakan Interaktif</h1>
+        <p style={{ fontWeight: 700, color: 'var(--ink-soft)' }}>
+          Berdasarkan regulasi terkini + Coretax DJP. Buka tiap modul untuk membaca dan raih <b>+{POIN.MATERI} poin per modul!</b>
+        </p>
+        <span className="chip yellow" style={{ marginTop: 8 }}>📖 {read.length}/5 modul dibaca</span>
+      </div>
+
+      <div style={{ display: 'grid', gap: 12, marginBottom: 20 }}>
+        {MATERI.map((m) => {
+          const isOpen = open === m.id;
+          const isRead = read.includes(m.id);
+          return (
+            <div key={m.id} className="card" style={{ overflow: 'hidden', border: isOpen ? `2.5px solid ${m.warna}` : '2px solid var(--line)' }}>
+              <button onClick={() => toggle(m)} style={{
+                width: '100%', display: 'flex', alignItems: 'center', gap: 13, padding: '15px 17px',
+                background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', fontFamily: 'var(--font-body)',
+              }}>
+                <div style={{
+                  width: 46, height: 46, flex: 'none', borderRadius: 13, fontSize: 22,
+                  background: m.warna + '1c', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                }}>{m.icon}</div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <h3 style={{ fontSize: 16, color: 'var(--ink)' }}>{m.judul}</h3>
+                  <p className="tiny" style={{ fontWeight: 600 }}>{m.sub}</p>
+                </div>
+                {isRead && <span className="chip" style={{ fontSize: 11 }}>✓ +{POIN.MATERI}</span>}
+                <span style={{
+                  fontFamily: 'var(--font-display)', fontSize: 20, color: 'var(--ink-soft)',
+                  transform: isOpen ? 'rotate(90deg)' : 'none', transition: 'transform 0.25s',
+                }}>›</span>
+              </button>
+              {isOpen && (
+                <div className="bounce-in" style={{ padding: '4px 18px 18px' }}>
+                  <MateriBlocks blocks={m.blocks} />
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 12 }}>
+                    {m.tags.map((t) => <span key={t} className="chip navy" style={{ fontSize: 11 }}>{t}</span>)}
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+        <Btn variant="ghost" onClick={onBack}>← Menu</Btn>
+        <Btn variant="green" onClick={onBack}>✅ Selesai Baca →</Btn>
+      </div>
+    </div>
+  );
+}
+
+// ---------- MANFAAT PAJAK UNTUK MASA DEPAN ----------
+function ManfaatScreen({ g, onVisit, onBack, onHasil }) {
+  React.useEffect(() => { if (!g.manfaatRead) onVisit(); }, []);
+  return (
+    <div className="screen" data-screen-label="Manfaat Pajak" style={{ maxWidth: 760 }}>
+      <div style={{ textAlign: 'center', margin: '8px 0 18px' }}>
+        <span className="chip">🌟 Manfaat Pajak untuk Masa Depan</span>
+        <h1 style={{ fontSize: 'clamp(26px, 5vw, 36px)', margin: '10px 0 6px', color: 'var(--navy-deep)' }}>Pajakmu Membangun Indonesia</h1>
+        <p style={{ fontWeight: 700, color: 'var(--ink-soft)' }}>Setiap rupiah pajak yang kamu bayar kembali sebagai layanan publik untuk semua.</p>
+      </div>
+
+      <div className="card" style={{ padding: '15px 18px', marginBottom: 16, background: '#dde8f2', border: '2px solid var(--navy)' }}>
+        <p style={{ fontWeight: 800, color: 'var(--navy-deep)', fontSize: 15 }}>📊 Kontribusi Pajak bagi Negara</p>
+        <p style={{ fontWeight: 600, color: 'var(--navy-deep)', fontSize: 13.5 }}>Penerimaan pajak menyumbang sekitar ±80% dari total APBN Indonesia — sumber utama pembiayaan pembangunan.</p>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: 12, marginBottom: 16 }}>
+        {MANFAAT.map((m, i) => (
+          <div key={m.nama} className="card" style={{ padding: 16, animation: `rowIn 0.4s ${i * 0.06}s cubic-bezier(.22,1,.36,1) both` }}>
+            <div style={{
+              width: 46, height: 46, borderRadius: 13, fontSize: 24, marginBottom: 8,
+              background: 'var(--bg-deep)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+            }}>{m.icon}</div>
+            <h3 style={{ fontSize: 15.5, marginBottom: 4 }}>{m.nama}</h3>
+            <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink-soft)', lineHeight: 1.5, marginBottom: 8 }}>{m.desc}</p>
+            <span className="chip" style={{ fontSize: 11 }}>{m.tag}</span>
           </div>
         ))}
-        {allTaken && (
-          <div className="calc-row total bounce-in">
-            <span>Total bulan ini</span>
-            <span className="val"><CountUp to={total} dur={800} /></span>
-          </div>
+      </div>
+
+      <div className="card" style={{ padding: 20, marginBottom: 16, background: 'var(--navy)', border: 'none' }}>
+        <h3 style={{ fontSize: 17, color: 'var(--yellow)', marginBottom: 8 }}>🖥️ Coretax: Pajak di Era Digital</h3>
+        <p style={{ fontSize: 13.5, fontWeight: 600, color: '#cfe0ef', lineHeight: 1.7 }}>
+          Dengan hadirnya <b style={{ color: '#fff' }}>Coretax DJP (2025)</b>, membayar dan melaporkan pajak semakin mudah secara digital.
+          Transparansi meningkat, kebocoran berkurang, dan dana pajak lebih tepat sasaran membangun negeri.
+          <br /><br /><b style={{ color: '#fff' }}>Digitalisasi pajak = kepatuhan lebih mudah = penerimaan lebih optimal = pembangunan lebih merata.</b>
+        </p>
+      </div>
+
+      <div style={{ background: 'var(--green-soft)', borderRadius: 14, padding: '13px 16px', marginBottom: 18 }}>
+        <p style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--green-deep)', lineHeight: 1.55 }}>
+          💡 <b>Ingat:</b> dengan membayar pajak tepat waktu dan benar, kamu bukan hanya memenuhi kewajiban hukum —
+          kamu turut membangun Indonesia untuk generasi berikutnya.
+        </p>
+      </div>
+
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+        <Btn variant="ghost" onClick={onBack}>← Menu</Btn>
+        <Btn onClick={onHasil}>🏆 Lihat Hasil & Skor →</Btn>
+      </div>
+    </div>
+  );
+}
+
+// ---------- HASIL & PENCAPAIAN ----------
+const LEVEL_BG = [
+  'linear-gradient(135deg, #51677c, #7a8a99)',
+  'linear-gradient(135deg, #2a4a68, #33597f)',
+  'linear-gradient(135deg, #2e6240, #3e7c52)',
+  'linear-gradient(135deg, #b85518, #e2702a)',
+  'linear-gradient(135deg, #93702a, #d9a430)',
+  'linear-gradient(135deg, #5d3a7e, #7e57a8)',
+];
+const LEVEL_EMOJI = ['🌱', '📚', '🥈', '🥇', '🏆', '👑'];
+
+function HasilScreen({ g, onBack, onReset }) {
+  const li = getLevelIdx(g.score);
+  const lv = LEVELS[li];
+  const role = ROLES.find((r) => r.id === g.role);
+  const nextLv = LEVELS[li + 1];
+  React.useEffect(() => { confettiBurst(80); Sfx.level(); }, []);
+
+  return (
+    <div className="screen" data-screen-label="Hasil & Pencapaian" style={{ maxWidth: 760 }}>
+      <div style={{ textAlign: 'center', margin: '8px 0 18px' }}>
+        <span className="chip orange">🏆 Hasil & Pencapaianmu</span>
+        <h1 style={{ fontSize: 'clamp(26px, 5vw, 36px)', margin: '10px 0 6px', color: 'var(--navy-deep)' }}>Ringkasan Perjalanan Belajarmu</h1>
+      </div>
+
+      {/* Kartu level */}
+      <div className="card bounce-in" style={{ padding: 28, textAlign: 'center', marginBottom: 16, background: LEVEL_BG[li], border: 'none' }}>
+        <div style={{ fontSize: 56, marginBottom: 8 }}>{LEVEL_EMOJI[li]}</div>
+        <p style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(24px, 4.5vw, 32px)', fontWeight: 700, color: '#fff' }}>Level: {lv.nama}</p>
+        <p style={{ fontWeight: 700, color: 'rgba(255,255,255,0.85)', marginTop: 4 }}>{lv.desc}</p>
+        <div style={{
+          display: 'inline-block', marginTop: 14, background: 'rgba(255,255,255,0.2)',
+          borderRadius: 14, padding: '10px 22px',
+          fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 700, color: '#fff',
+        }} className="num">⭐ {g.score.toLocaleString('id-ID')} Poin</div>
+        {nextLv && (
+          <p className="tiny" style={{ color: 'rgba(255,255,255,0.75)', marginTop: 10, fontWeight: 700 }}>
+            {nextLv.min - g.score} poin lagi menuju level {nextLv.nama}
+          </p>
         )}
       </div>
-      <div style={{ textAlign: 'center' }} ref={btnRef}>
-        <Btn big variant="green" disabled={!allTaken} className={allTaken ? 'pulse' : ''}
-          onClick={() => { flyCoins(btnRef.current, '#hud-wallet', 8); onDone(total); }}>
-          {allTaken ? 'Masukkan ke Dompet' : `Ambil dulu ${taken.filter(Boolean).length}/${lines.length} pemasukan…`}
-        </Btn>
-      </div>
-    </Modal>
-  );
-}
 
-// ---------- KEJADIAN ----------
-function EventModal({ ev, onDone }) {
-  const tones = {
-    good: { c: 'var(--green-deep)', bg: 'var(--green-soft)', label: 'Kabar Baik!' },
-    bad: { c: 'var(--red)', bg: 'var(--red-soft)', label: 'Waduh…' },
-    info: { c: 'var(--navy-deep)', bg: '#dde8f2', label: 'Info Pajak' },
-  };
-  const t = tones[ev.tone] || tones.info;
-  return (
-    <Modal label="Kejadian Bulan Ini">
-      <div style={{ textAlign: 'center' }}>
-        <div className="bounce-in" style={{
-          width: 74, height: 74, borderRadius: '50%', margin: '4px auto 12px',
-          background: t.bg, border: `4px solid ${t.c}`,
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontSize: 32, fontFamily: 'var(--font-display)', color: t.c, fontWeight: 600,
-        }}>{ev.tone === 'good' ? '+' : ev.tone === 'bad' ? '!' : 'i'}</div>
-        <span className="chip" style={{ background: t.bg, color: t.c }}>{t.label}</span>
-        <h2 style={{ fontSize: 23, margin: '10px 0 8px' }}>{ev.t}</h2>
-        <p style={{ fontWeight: 600, color: 'var(--ink-soft)', lineHeight: 1.55, marginBottom: 16 }}>{ev.d}</p>
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap', marginBottom: 18 }}>
-          {ev.wallet ? <span className={`chip ${ev.wallet > 0 ? '' : 'red'}`}>{ev.wallet > 0 ? '+' : ''}{rupiah(ev.wallet)} dompet</span> : null}
-          {ev.score ? <span className="chip yellow">+{ev.score} skor</span> : null}
-          {ev.xp ? <span className="chip navy">+{ev.xp} XP</span> : null}
-        </div>
-        <Btn variant="navy" big onClick={() => onDone(ev)}>Oke, Lanjut!</Btn>
-      </div>
-    </Modal>
-  );
-}
-
-// ---------- REKAP BULAN ----------
-function pilihEquiv(tax) {
-  let best = null;
-  for (const e of EQUIV) {
-    const n = Math.floor(tax / e.per);
-    if (n >= 2) best = { n, label: e.label };
-  }
-  return best;
-}
-
-function RecapModal({ g, recap, onNext }) {
-  const eq = recap.tax > 0 ? pilihEquiv(recap.tax) : null;
-  return (
-    <Modal label={`Rekap Bulan ${g.month}`}>
-      <div style={{ textAlign: 'center', marginBottom: 14 }}>
-        <span className="chip navy">Rekap · {BULAN[g.month - 1]}</span>
-        <h2 style={{ fontSize: 25, marginTop: 8 }}>Bulan yang produktif!</h2>
-      </div>
-      <div style={{ display: 'grid', gap: 2, marginBottom: 14 }}>
-        <div className="calc-row" style={{ background: 'var(--bg)' }}>
-          <span>Penghasilan diterima</span><span className="val">{rupiah(recap.income)}</span>
-        </div>
-        <div className="calc-row" style={{ background: 'var(--bg)' }}>
-          <span>{recap.taxLabel} dibayar</span><span className="val">{rupiah(recap.tax)}</span>
-        </div>
-        <div className="calc-row total">
-          <span>Skor bertambah</span><span className="val">+{recap.scoreGain}</span>
-        </div>
-      </div>
-      {eq && (
-        <div style={{ background: 'var(--green-soft)', borderRadius: 14, padding: '13px 16px', marginBottom: 14 }}>
-          <p style={{ fontSize: 14, fontWeight: 700, color: 'var(--green-deep)', lineHeight: 1.5 }}>
-            🏙️ Pajakmu bulan ini setara <b>{eq.n.toLocaleString('id-ID')} {eq.label}</b>. Itulah gotong royong lewat pajak!
-          </p>
-        </div>
-      )}
-      {recap.newBuilding && (
-        <div className="bounce-in" style={{ background: '#faf0d2', border: '2px dashed var(--yellow-deep)', borderRadius: 14, padding: '13px 16px', marginBottom: 14, textAlign: 'center' }}>
-          <p style={{ fontWeight: 800, color: '#93702a' }}>🏗️ {recap.newBuilding.nama} siap dibangun!</p>
-          <p className="tiny" style={{ fontWeight: 600 }}>{recap.newBuilding.desc} Setelah ini, pilih lokasinya di peta kotamu — ketuk petak yang menyala!</p>
-        </div>
-      )}
-      <div style={{ textAlign: 'center' }}>
-        <Btn big onClick={onNext}>{g.month < 6 ? `Lanjut ke ${BULAN[g.month]} →` : 'Saatnya SPT Tahunan →'}</Btn>
-      </div>
-    </Modal>
-  );
-}
-
-// ---------- PERINGKAT KOMUNITAS ----------
-function LeaderboardModal({ g, onClose }) {
-  const rows = [...g.bots.map((b) => ({ nama: b.nama, score: b.score, me: false })),
-    { nama: g.cityName + ' (Kamu)', score: g.score, me: true }]
-    .sort((a, b) => b.score - a.score);
-  return (
-    <Modal label="Peringkat Komunitas" onClose={onClose}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-        <h2 style={{ fontSize: 23 }}>🏆 Komunitas Taat Pajak</h2>
-        <Btn small variant="ghost" onClick={onClose}>Tutup</Btn>
-      </div>
-      <p className="tiny" style={{ marginBottom: 12, fontWeight: 600 }}>Kota-kota se-kabupaten berlomba jadi komunitas paling sadar pajak. Kumpulkan skor lewat kepatuhan & ilmu!</p>
-      <div style={{ display: 'grid', gap: 7 }}>
-        {rows.map((r, i) => (
-          <div key={r.nama} style={{
-            display: 'flex', alignItems: 'center', gap: 12, padding: '11px 14px',
-            borderRadius: 13,
-            background: r.me ? 'var(--green-soft)' : 'var(--bg)',
-            border: r.me ? '2.5px solid var(--green)' : '2px solid var(--line)',
-            animation: `rowIn 0.4s ${i * 0.07}s cubic-bezier(.22,1,.36,1) both`,
-          }}>
-            <div style={{
-              width: 30, height: 30, borderRadius: '50%', flex: 'none',
-              background: i === 0 ? 'var(--yellow)' : i === 1 ? '#d8d8d2' : i === 2 ? '#dfa172' : 'var(--bg-deep)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: 14,
-            }}>{i + 1}</div>
-            <span style={{ flex: 1, fontWeight: 800, fontSize: 15 }}>{r.nama}</span>
-            <span className="num" style={{ fontWeight: 800, color: r.me ? 'var(--green-deep)' : 'var(--ink-soft)' }}>{r.score.toLocaleString('id-ID')}</span>
+      {/* Statistik */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10, marginBottom: 16 }}>
+        {[
+          ['Kuis Benar', `${g.kuisBenar || 0}/10`],
+          ['Modul Dibaca', `${(g.materiRead || []).length}/5`],
+          ['Peran', role ? role.nama : '—'],
+          ['Fasilitas Kota', `${g.built}/8`],
+        ].map(([l, v]) => (
+          <div key={l} className="card" style={{ padding: '12px 14px', textAlign: 'center', boxShadow: 'none' }}>
+            <p className="tiny" style={{ textTransform: 'uppercase', letterSpacing: '0.05em' }}>{l}</p>
+            <p style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(15px, 2.4vw, 19px)', fontWeight: 600, color: 'var(--navy-deep)' }}>{v}</p>
           </div>
         ))}
       </div>
-    </Modal>
+
+      {/* Badge */}
+      <p className="tiny" style={{ textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>Badge & Reward</p>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10, marginBottom: 20 }}>
+        {BADGES.map((bd) => {
+          const earned = (g.badges || []).includes(bd.id);
+          return (
+            <div key={bd.id} className="card" style={{
+              padding: '12px 14px', display: 'flex', gap: 10, alignItems: 'center',
+              opacity: earned ? 1 : 0.45, boxShadow: 'none',
+              border: earned ? '2px solid var(--yellow-deep)' : '2px dashed var(--line)',
+              background: earned ? '#faf0d2' : 'var(--card)',
+            }}>
+              <span style={{ fontSize: 26 }}>{earned ? bd.icon : '🔒'}</span>
+              <div>
+                <p style={{ fontWeight: 800, fontSize: 14 }}>{bd.nama}</p>
+                <p className="tiny" style={{ fontWeight: 600 }}>{bd.desc}</p>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Alur resmi lapor SPT via Coretax */}
+      <p className="tiny" style={{ textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>📋 Alur Resmi Lapor SPT via Coretax</p>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10, marginBottom: 20 }}>
+        {ALUR_CORETAX.map((a, i) => (
+          <div key={i} className="card" style={{ padding: '13px 15px', boxShadow: 'none', animation: `rowIn 0.4s ${i * 0.08}s cubic-bezier(.22,1,.36,1) both` }}>
+            <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+              <div style={{
+                width: 28, height: 28, flex: 'none', borderRadius: 9, background: 'var(--navy)',
+                color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: 14,
+              }}>{i + 1}</div>
+              <div>
+                <p style={{ fontWeight: 800, fontSize: 14 }}>{a.t}</p>
+                <p className="tiny" style={{ fontWeight: 600, lineHeight: 1.5 }}>{a.d}</p>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Kota */}
+      <p className="tiny" style={{ textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>{g.cityName} — buah dari poin belajarmu</p>
+      <CityScape built={g.built} placedB={g.placedB} decor={g.decor} height={240} />
+      <p style={{ fontWeight: 700, color: 'var(--green-deep)', margin: '14px 0 18px', textAlign: 'center' }}>
+        Berkat semangat belajarmu, {g.cityName} kini punya {g.built} fasilitas publik. Pajak kuat, Indonesia maju!
+      </p>
+
+      <div style={{ background: '#faf0d2', border: '2px dashed var(--yellow-deep)', borderRadius: 14, padding: '13px 16px', marginBottom: 18 }}>
+        <p style={{ fontSize: 13, fontWeight: 700, color: '#93702a', lineHeight: 1.55 }}>
+          ⚠️ TAXMIGO adalah simulasi edukasi — angka bersifat ilustratif. Untuk pelaporan resmi gunakan <b>Coretax DJP (coretaxdjp.pajak.go.id)</b>.
+        </p>
+      </div>
+
+      <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
+        <Btn big variant="ghost" onClick={onBack}>← Kembali ke Menu</Btn>
+        <Btn big onClick={onReset}>🔄 Main Lagi — Coba Peran Lain</Btn>
+      </div>
+    </div>
   );
 }
 
-// ---------- TOKO DEKORASI ----------
+// ---------- TOKO DEKORASI (dibeli dengan dana pembangunan) ----------
 function DecorShopModal({ g, onBuy, onClose }) {
   return (
     <Modal label="Toko Dekorasi" onClose={onClose}>
@@ -167,10 +273,13 @@ function DecorShopModal({ g, onBuy, onClose }) {
         <h2 style={{ fontSize: 23 }}>🌳 Toko Dekorasi</h2>
         <Btn small variant="ghost" onClick={onClose}>Tutup</Btn>
       </div>
-      <p className="tiny" style={{ marginBottom: 14, fontWeight: 600 }}>Percantik kotamu dengan uang dompetmu sendiri — bukti warga yang peduli! Setelah membeli, ketuk petak rumput untuk menempatkannya.</p>
+      <p className="tiny" style={{ marginBottom: 6, fontWeight: 600 }}>
+        Percantik kotamu dengan dana pembangunan! Setelah membeli, ketuk petak rumput untuk menempatkannya.
+      </p>
+      <p style={{ fontWeight: 800, fontSize: 14, marginBottom: 14 }}>Dana pembangunanmu: <span className="num" style={{ color: 'var(--orange-deep)' }}>{g.fund}</span></p>
       <div style={{ display: 'grid', gap: 9 }}>
         {DECOR.map((d) => {
-          const mampu = g.wallet >= d.harga;
+          const mampu = g.fund >= d.harga;
           return (
             <div key={d.id} className="card" style={{ padding: '13px 15px', display: 'flex', alignItems: 'center', gap: 12, boxShadow: 'none' }}>
               <div style={{ width: 44, height: 44, flex: 'none', borderRadius: 12, background: 'var(--green-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22 }}>
@@ -181,7 +290,7 @@ function DecorShopModal({ g, onBuy, onClose }) {
                 <p className="tiny" style={{ fontWeight: 600 }}>{d.desc}</p>
               </div>
               <Btn small variant="green" disabled={!mampu || !!g.pendingDecor} onClick={() => onBuy(d)}>
-                {rupiah(d.harga)}
+                {d.harga} dana
               </Btn>
             </div>
           );
@@ -192,128 +301,4 @@ function DecorShopModal({ g, onBuy, onClose }) {
   );
 }
 
-// ---------- SPT TAHUNAN ----------
-function AnnualScreen({ g, onDone }) {
-  const [answered, setAnswered] = React.useState(false);
-  const [chosen, setChosen] = React.useState(null);
-  const [sent, setSent] = React.useState(false);
-  const role = ROLES.find((r) => r.id === g.role);
-  const q = { prompt: 'Satu hal terakhir — kapan batas akhir lapor SPT Tahunan orang pribadi?', o: ['31 Desember', '31 Maret tahun berikutnya', '17 Agustus'], a: 1, ex: 'Benar! SPT Tahunan OP paling lambat 31 Maret. Telat = denda Rp100.000.' };
-
-  function answer(i) {
-    if (answered) return;
-    setChosen(i); setAnswered(true);
-    if (i === q.a) Sfx.good(); else Sfx.bad();
-  }
-  function kirim() {
-    setSent(true);
-    confettiBurst(80);
-    Sfx.build();
-    setTimeout(() => onDone(chosen === q.a), 2600);
-  }
-
-  return (
-    <div className="screen" data-screen-label="SPT Tahunan" style={{ maxWidth: 640 }}>
-      <div style={{ textAlign: 'center', margin: '14px 0 18px' }}>
-        <span className="chip orange">Misi Pamungkas</span>
-        <h1 style={{ fontSize: 'clamp(28px, 5vw, 38px)', margin: '10px 0 6px', color: 'var(--navy-deep)' }}>Lapor SPT Tahunan 📋</h1>
-        <p style={{ fontWeight: 700, color: 'var(--ink-soft)' }}>Tahun fiskalmu selesai! Rangkum semuanya dan kirim lewat e-Filing di DJP Online.</p>
-      </div>
-      <div className="card" style={{ padding: 22 }}>
-        <div style={{ display: 'grid', gap: 2, marginBottom: 16 }}>
-          <div className="calc-row" style={{ background: 'var(--bg)' }}>
-            <span>Status</span><span className="val">{role.nama} · {role.pph}</span>
-          </div>
-          <div className="calc-row" style={{ background: 'var(--bg)' }}>
-            <span>Total penghasilan (6 bulan)</span><span className="val">{rupiah(g.totalIncome)}</span>
-          </div>
-          <div className="calc-row" style={{ background: 'var(--bg)' }}>
-            <span>Total pajak disetor</span><span className="val">{rupiah(g.totalTax)}</span>
-          </div>
-          <div className="calc-row total">
-            <span>Status SPT</span><span className="val">{g.role === 'pegawai' ? 'NIHIL — sudah dipotong' : 'LUNAS — disetor sendiri'}</span>
-          </div>
-        </div>
-        {!sent ? (
-          <div>
-            <div style={{ background: 'var(--bg)', border: '2px solid var(--line)', borderRadius: 16, padding: 16, marginBottom: 16 }}>
-              <p style={{ fontWeight: 800, fontSize: 15.5, marginBottom: 10 }}>{q.prompt}</p>
-              <div style={{ display: 'grid', gap: 8 }}>
-                {q.o.map((o, i) => {
-                  let cls = 'opt';
-                  if (answered) {
-                    if (i === q.a) cls += ' correct';
-                    else if (i === chosen) cls += ' wrong';
-                    else cls += ' dim';
-                  }
-                  return <button key={i} className={cls} onClick={() => answer(i)}>{o}</button>;
-                })}
-              </div>
-              {answered && <p className="bounce-in" style={{ marginTop: 10, fontSize: 13.5, fontWeight: 700, color: chosen === q.a ? 'var(--green-deep)' : 'var(--red)' }}>{q.ex}</p>}
-            </div>
-            <div style={{ textAlign: 'center' }}>
-              <Btn big variant="green" disabled={!answered} onClick={kirim} className={answered ? 'pulse' : ''}>Kirim e-Filing 🚀</Btn>
-            </div>
-          </div>
-        ) : (
-          <div className="bounce-in" style={{ textAlign: 'center', padding: '10px 0' }}>
-            <div style={{
-              width: 86, height: 86, borderRadius: '50%', margin: '0 auto 12px',
-              background: 'var(--green-soft)', border: '4px solid var(--green)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: 40, color: 'var(--green-deep)',
-            }}>✓</div>
-            <h2 style={{ fontSize: 24, color: 'var(--green-deep)' }}>SPT diterima!</h2>
-            <p style={{ fontWeight: 700, color: 'var(--ink-soft)' }}>Bukti Penerimaan Elektronik dikirim ke emailmu. Menghitung hasil akhir…</p>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// ---------- LAYAR AKHIR ----------
-function EndScreen({ g, onRestart, onLeaderboard }) {
-  const rank = getRank(g.score);
-  const role = ROLES.find((r) => r.id === g.role);
-  React.useEffect(() => { confettiBurst(110); Sfx.level(); }, []);
-  const stat = (label, val) => (
-    <div style={{ background: 'var(--bg)', borderRadius: 14, padding: '12px 14px', textAlign: 'center' }}>
-      <p className="tiny" style={{ textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</p>
-      <p style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(16px, 2.6vw, 21px)', fontWeight: 600, color: 'var(--navy-deep)' }} className="num">{val}</p>
-    </div>
-  );
-  return (
-    <div className="screen" data-screen-label="Hasil Akhir" style={{ maxWidth: 760, textAlign: 'center' }}>
-      <div style={{ margin: '10px 0 4px' }}>
-        <span className="chip">Simulasi Selesai</span>
-      </div>
-      <h1 style={{ fontSize: 'clamp(30px, 5.5vw, 44px)', color: 'var(--navy-deep)', marginBottom: 4 }}>Gelarmu:</h1>
-      <div className="bounce-in" style={{
-        display: 'inline-block', margin: '8px 0 10px',
-        background: 'linear-gradient(135deg, var(--yellow), #e8b13a)',
-        borderRadius: 22, padding: '18px 34px',
-        border: '3px solid var(--yellow-deep)', boxShadow: '0 10px 30px rgba(217,164,48,0.4)',
-      }}>
-        <p style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(24px, 4.5vw, 34px)', fontWeight: 700, color: '#6b4e0e' }}>★ {rank.nama} ★</p>
-      </div>
-      <p style={{ fontWeight: 700, color: 'var(--ink-soft)', marginBottom: 20 }}>{rank.desc}</p>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10, marginBottom: 20 }}>
-        {stat('Skor Sadar Pajak', g.score.toLocaleString('id-ID'))}
-        {stat('Pajak Disetor', rupiah(g.totalTax))}
-        {stat('Fasilitas Dibangun', g.built + '/8')}
-        {stat('Level', Math.floor(Math.sqrt((g.xp || 0) / 60)) + 1)}
-      </div>
-      <CityScape built={g.built} placedB={g.placedB} decor={g.decor} height={240} />
-      <p style={{ fontWeight: 700, color: 'var(--green-deep)', margin: '14px 0 20px' }}>
-        Berkat pajakmu, {g.cityName} kini punya {g.built} fasilitas publik baru. Pajak kuat, Indonesia maju! 🇮🇩
-      </p>
-      <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
-        <Btn big onClick={onRestart}>Main Lagi — Coba Peran Lain</Btn>
-        <Btn big variant="ghost" onClick={onLeaderboard}>🏆 Peringkat Akhir</Btn>
-      </div>
-    </div>
-  );
-}
-
-Object.assign(window, { IncomeModal, EventModal, RecapModal, LeaderboardModal, AnnualScreen, EndScreen, DecorShopModal });
+Object.assign(window, { MateriScreen, ManfaatScreen, HasilScreen, DecorShopModal });

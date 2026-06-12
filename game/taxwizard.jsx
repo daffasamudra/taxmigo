@@ -1,249 +1,298 @@
-// ====== KOTA MAKMUR — Wizard Kalkulasi PPh (Mode Belajar) ======
-// Memandu pemain menghitung pajaknya langkah demi langkah, dengan
-// pertanyaan "tebak dulu" di konsep-konsep kunci.
+// ====== TAXMIGO — Simulasi Perhitungan PPh ======
+// Pengguna mengisi penghasilan bruto, status PTKP, dan biaya pengurang
+// (biaya jabatan otomatis, iuran pensiun/JHT, zakat) — PPh terutang terisi
+// otomatis. Termasuk perhitungan suami-istri pisah harta / MT (UU HPP Ps. 8).
 
-function buildWizardSteps(role, incomeLines) {
-  const bruto = incomeLines.reduce((s, l) => s + l.amt, 0);
-  const R = rupiah;
+const TARIF_WARNA = ['var(--green)', 'var(--navy)', 'var(--yellow-deep)', 'var(--orange)', 'var(--red)'];
+const TARIF_LABEL = ['≤ Rp60 jt', 'Rp60–250 jt', 'Rp250–500 jt', 'Rp500 jt–5 M', '> Rp5 M'];
 
-  if (role.id === 'umkm') {
-    const pph = Math.round(bruto * TAX.UMKM_RATE);
-    return {
-      pph, label: 'PPh Final UMKM',
-      steps: [
-        {
-          title: 'Omzet Bulan Ini',
-          hint: 'UMKM tidak perlu hitung laba untuk pajak ini — dasarnya adalah omzet (peredaran bruto).',
-          rows: [...incomeLines.map((l) => ({ label: l.label, val: R(l.amt) })),
-            { label: 'Total omzet', val: R(bruto), cls: 'total' }],
-        },
-        {
-          title: 'Tarif PPh Final UMKM',
-          hint: 'PP 55/2022 memberi tarif super ringan untuk UMKM beromzet ≤ Rp4,8 M per tahun.',
-          q: { prompt: 'Coba tebak: berapa tarif PPh Final UMKM?', o: ['0,5% dari omzet', '5% dari omzet', '11% dari omzet'], a: 0, ex: 'Benar 0,5%! Cukup kalikan omzet bulanan dengan 0,5%.' },
-          rows: [
-            { label: 'Omzet × 0,5%', val: `${R(bruto)} × 0,5%` },
-            { label: 'PPh Final terutang', val: R(pph), cls: 'total' },
-            { label: 'Catatan: omzet Rp500 juta pertama dalam setahun sebenarnya bebas PPh. Di simulasi ini kita anggap batas itu sudah terlampaui.', cls: 'hint' },
-          ],
-        },
-        {
-          title: 'Setor via e-Billing',
-          hint: 'Buat kode billing di DJP Online, lalu bayar lewat m-banking / minimarket sebelum tanggal 15 bulan berikutnya.',
-          rows: [
-            { label: 'Kode billing dibuat', val: '✓' },
-            { label: 'PPh Final siap disetor', val: R(pph), cls: 'total' },
-          ],
-          pay: true,
-        },
-      ],
-    };
-  }
+function angka(v) { const n = parseFloat(v); return isNaN(n) || n < 0 ? 0 : n; }
 
-  if (role.id === 'pegawai') {
-    const bj = Math.min(Math.round(bruto * TAX.BIAYA_JABATAN_RATE), TAX.BIAYA_JABATAN_MAX_BLN);
-    const neto = bruto - bj;
-    const netoThn = neto * 12;
-    const pkp = Math.max(0, netoThn - TAX.PTKP_TK0);
-    const prog = hitungProgresif(pkp);
-    const pph = Math.round(prog.total / 12);
-    return {
-      pph, label: 'PPh 21',
-      steps: [
-        {
-          title: 'Penghasilan Bruto',
-          hint: 'Semua yang kamu terima dari pemberi kerja: gaji, tunjangan, bonus, THR.',
-          rows: [...incomeLines.map((l) => ({ label: l.label, val: R(l.amt) })),
-            { label: 'Bruto sebulan', val: R(bruto), cls: 'total' }],
-        },
-        {
-          title: 'Kurangi Biaya Jabatan',
-          hint: 'Negara mengakui ada "biaya untuk bekerja" — transport, dll. Ini pengurang otomatis untuk semua karyawan.',
-          q: { prompt: 'Berapa besar biaya jabatan?', o: ['5% bruto (maks Rp500rb/bln)', '10% bruto tanpa batas', 'Rp1 juta tetap'], a: 0, ex: 'Tepat! 5% dari bruto, dibatasi maksimal Rp500 ribu per bulan.' },
-          rows: [
-            { label: `5% × ${R(bruto)}`, val: R(Math.round(bruto * 0.05)) },
-            { label: 'Dipakai (maks Rp500rb)', val: '−' + R(bj).slice(2), cls: 'minus' },
-            { label: 'Penghasilan neto sebulan', val: R(neto), cls: 'total' },
-          ],
-        },
-        {
-          title: 'Setahunkan, lalu Kurangi PTKP',
-          hint: 'PPh dihitung per TAHUN. PTKP = penghasilan minimum untuk hidup layak yang TIDAK dipajaki.',
-          q: { prompt: 'Berapa PTKP setahun untuk lajang (TK/0)?', o: ['Rp36 juta', 'Rp54 juta', 'Rp60 juta'], a: 1, ex: 'Betul, Rp54 juta per tahun. Punya tanggungan? PTKP-mu lebih besar lagi.' },
-          rows: [
-            { label: `Neto setahun (${R(neto)} × 12)`, val: R(netoThn) },
-            { label: 'PTKP (TK/0)', val: '−' + R(TAX.PTKP_TK0).slice(2), cls: 'minus' },
-            { label: 'Penghasilan Kena Pajak (PKP)', val: R(pkp), cls: 'total' },
-          ],
-        },
-        {
-          title: 'Terapkan Tarif Progresif',
-          hint: 'Makin besar penghasilan, makin tinggi tarifnya — tapi bertingkat, bukan langsung semua.',
-          q: { prompt: 'Tarif untuk lapisan PKP pertama (s.d. Rp60 juta)?', o: ['5%', '15%', '25%'], a: 0, ex: 'Benar! 5% untuk Rp60 juta pertama, lalu 15% untuk lapisan berikutnya.' },
-          rows: [
-            ...prog.rows.map((r) => ({ label: `${Math.round(r.tarif * 100)}% × ${R(r.dasar)}`, val: R(r.pajak) })),
-            { label: 'PPh setahun', val: R(prog.total), cls: 'total' },
-          ],
-        },
-        {
-          title: 'PPh 21 Bulan Ini',
-          hint: 'Perusahaan memotong ini dari gajimu dan menyetorkannya ke negara atas namamu.',
-          rows: [
-            { label: `PPh setahun ÷ 12`, val: `${R(prog.total)} ÷ 12` },
-            { label: 'PPh 21 bulan ini', val: R(pph), cls: 'total' },
-          ],
-          pay: true,
-        },
-      ],
-    };
-  }
-
-  // freelancer & influencer — Norma 50% + angsuran PPh 25
-  const neto = Math.round(bruto * TAX.NORMA);
-  const netoThn = neto * 12;
-  const pkp = Math.max(0, netoThn - TAX.PTKP_TK0);
-  const prog = hitungProgresif(pkp);
-  const pph = Math.round(prog.total / 12);
-  const nihil = pph <= 0;
-  return {
-    pph, label: 'Angsuran PPh 25', nihil,
-    steps: [
-      {
-        title: 'Penghasilan Bruto',
-        hint: 'Catat semua pemasukan bulan ini. Pembukuan rapi = hidup tenang saat lapor SPT!',
-        rows: [...incomeLines.map((l) => ({ label: l.label, val: R(l.amt) })),
-          { label: 'Bruto sebulan', val: R(bruto), cls: 'total' }],
-      },
-      {
-        title: 'Pakai Norma (NPPN)',
-        hint: 'Daripada repot hitung biaya satu-satu, pekerja lepas boleh memakai Norma: neto dianggap persentase tertentu dari bruto.',
-        q: { prompt: 'Dengan NPPN jasa kreatif, penghasilan neto dianggap…', o: ['±50% dari bruto', '100% dari bruto', '10% dari bruto'], a: 0, ex: 'Benar! Setengahnya dianggap biaya, setengahnya penghasilan neto.' },
-        rows: [
-          { label: `Norma 50% × ${R(bruto)}`, val: R(neto) },
-          { label: 'Penghasilan neto sebulan', val: R(neto), cls: 'total' },
-        ],
-      },
-      {
-        title: 'Setahunkan, lalu Kurangi PTKP',
-        hint: 'Proyeksikan setahun, lalu kurangi PTKP — bagian yang tidak dipajaki.',
-        q: { prompt: 'Berapa PTKP setahun untuk lajang (TK/0)?', o: ['Rp54 juta', 'Rp36 juta', 'Rp4,5 juta'], a: 0, ex: 'Tepat! Rp54 juta setahun = Rp4,5 juta per bulan.' },
-        rows: [
-          { label: `Neto setahun (${R(neto)} × 12)`, val: R(netoThn) },
-          { label: 'PTKP (TK/0)', val: '−' + R(TAX.PTKP_TK0).slice(2), cls: 'minus' },
-          { label: 'Penghasilan Kena Pajak (PKP)', val: R(pkp), cls: 'total' },
-        ],
-      },
-      {
-        title: 'Tarif Progresif → Angsuran',
-        hint: 'PPh setahun dibagi 12 jadi angsuran PPh 25 yang kamu setor sendiri tiap bulan.',
-        q: { prompt: 'Tarif lapisan PKP pertama (s.d. Rp60 juta)?', o: ['15%', '5%', '0,5%'], a: 1, ex: 'Benar, 5%! Lapisan berikutnya baru 15%, dan seterusnya.' },
-        rows: [
-          ...prog.rows.map((r) => ({ label: `${Math.round(r.tarif * 100)}% × ${R(r.dasar)}`, val: R(r.pajak) })),
-          { label: 'PPh setahun', val: R(prog.total), cls: 'total' },
-          { label: 'Angsuran bulan ini (÷12)', val: R(pph), cls: 'total' },
-          ...(nihil ? [{ label: 'Penghasilanmu di bawah PTKP — tidak ada PPh terutang. Tapi tetap wajib lapor ya!', cls: 'hint' }] : []),
-        ],
-        pay: true,
-      },
-    ],
-  };
+// Rincian dasar pengenaan per lapisan dari PKP
+function lapisanDasar(pkp) {
+  const out = [0, 0, 0, 0, 0];
+  let prev = 0;
+  TAX.BRACKETS.forEach((b, i) => {
+    if (pkp > prev) out[i] = Math.min(pkp, b.upTo) - prev;
+    prev = b.upTo;
+  });
+  return out;
 }
 
-function TaxWizard({ role, month, incomeLines, onDone }) {
-  const [wiz] = React.useState(() => buildWizardSteps(role, incomeLines));
-  const [stepIdx, setStepIdx] = React.useState(0);
-  const [answered, setAnswered] = React.useState(false);
-  const [chosen, setChosen] = React.useState(null);
-  const [correctCount, setCorrectCount] = React.useState(0);
-  const [totalQ, setTotalQ] = React.useState(0);
-  const payRef = React.useRef(null);
+// ---------- Visual lapisan tarif progresif ----------
+function TarifVisual({ pkp }) {
+  const dasar = lapisanDasar(pkp);
+  const mx = Math.max(...dasar, 1);
+  return (
+    <div className="card" style={{ padding: 18, marginBottom: 14 }}>
+      <h3 style={{ fontSize: 15.5, marginBottom: 12 }}>📊 Lapisan Tarif Progresif (UU HPP No. 7/2021)</h3>
+      <div style={{ display: 'grid', gap: 9 }}>
+        {TAX.BRACKETS.map((b, i) => (
+          <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span className="tiny" style={{ width: 92, flex: 'none', fontWeight: 700 }}>{TARIF_LABEL[i]}<br /><span style={{ opacity: 0.7 }}>Lapisan {i + 1}</span></span>
+            <div className="bar thin" style={{ flex: 1 }}>
+              <div style={{ width: (dasar[i] / mx) * 100 + '%', background: TARIF_WARNA[i] }}></div>
+            </div>
+            <span className="num" style={{ width: 40, textAlign: 'right', fontWeight: 800, color: TARIF_WARNA[i], fontSize: 14.5 }}>{Math.round(b.rate * 100)}%</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
-  const step = wiz.steps[stepIdx];
-  const showRows = !step.q || answered;
+// ---------- Input rupiah / select ----------
+function FieldRp({ label, hint, value, onChange, placeholder }) {
+  return (
+    <div style={{ marginBottom: 14 }}>
+      <label style={{ display: 'block', fontWeight: 800, fontSize: 14, marginBottom: 3 }}>{label}</label>
+      {hint && <p className="tiny" style={{ fontWeight: 600, marginBottom: 6 }}>{hint}</p>}
+      <input type="number" min="0" value={value} placeholder={placeholder || 'Contoh: 120000000'}
+        onChange={(e) => onChange(e.target.value)}
+        style={{
+          width: '100%', fontFamily: 'var(--font-body)', fontSize: 15.5, fontWeight: 700,
+          padding: '12px 14px', borderRadius: 13, border: '2.5px solid var(--line)',
+          background: '#fff', color: 'var(--ink)', outline: 'none',
+        }} />
+    </div>
+  );
+}
 
-  function answer(i) {
-    if (answered) return;
-    setChosen(i);
-    setAnswered(true);
-    setTotalQ((t) => t + 1);
-    if (i === step.q.a) { Sfx.good(); setCorrectCount((c) => c + 1); }
-    else Sfx.bad();
-  }
+function FieldPTKP({ label, value, onChange, opsi }) {
+  return (
+    <div style={{ marginBottom: 14 }}>
+      <label style={{ display: 'block', fontWeight: 800, fontSize: 14, marginBottom: 6 }}>{label}</label>
+      <select value={value} onChange={(e) => onChange(e.target.value)}
+        style={{
+          width: '100%', fontFamily: 'var(--font-body)', fontSize: 15, fontWeight: 700,
+          padding: '12px 14px', borderRadius: 13, border: '2.5px solid var(--line)',
+          background: '#fff', color: 'var(--ink)', outline: 'none',
+        }}>
+        {(opsi || TAX.PTKP).map((p) => (
+          <option key={p.id} value={p.id}>{p.label} ({rupiah(p.val)})</option>
+        ))}
+      </select>
+    </div>
+  );
+}
 
-  function next() {
-    if (stepIdx < wiz.steps.length - 1) {
-      setStepIdx(stepIdx + 1);
-      setAnswered(false);
-      setChosen(null);
-      Sfx.pop();
+function ptkpVal(id) { const p = TAX.PTKP.find((x) => x.id === id); return p ? p.val : TAX.PTKP[0].val; }
+
+// ---------- LAYAR SIMULASI ----------
+function SimulasiScreen({ g, onDone, onBack }) {
+  const role = ROLES.find((r) => r.id === g.role) || ROLES[0];
+  const [tab, setTab] = React.useState(role.metode === 'pisah' ? 'pisah' : 'normal');
+
+  // panel normal
+  const [bruto, setBruto] = React.useState('');
+  const [ptkp, setPtkp] = React.useState('TK0');
+  const [iuran, setIuran] = React.useState('');
+  const [zakat, setZakat] = React.useState('');
+
+  // panel pisah harta
+  const [brutoS, setBrutoS] = React.useState('');
+  const [brutoI, setBrutoI] = React.useState('');
+  const [ptkpS, setPtkpS] = React.useState('TK0');
+  const [ptkpI, setPtkpI] = React.useState('TK0');
+
+  const metode = role.metode === 'pisah' ? 'jabatan' : role.metode;
+  const b = angka(bruto);
+
+  // ----- perhitungan panel normal -----
+  let hasil = null;
+  if (b > 0) {
+    if (metode === 'final') {
+      hasil = { final: true, pph: Math.round(b * TAX.UMKM_RATE) };
+    } else {
+      let pengurang = 0, pengurangLabel = '';
+      if (metode === 'jabatan') {
+        pengurang = Math.min(b * TAX.BIAYA_JABATAN_RATE, TAX.BIAYA_JABATAN_MAX);
+        pengurangLabel = 'Biaya Jabatan (5%, maks Rp6 jt/thn)';
+      } else if (metode === 'pensiun') {
+        pengurang = Math.min(b * TAX.BIAYA_PENSIUN_RATE, TAX.BIAYA_PENSIUN_MAX);
+        pengurangLabel = 'Biaya Pensiun (5%, maks Rp2,4 jt/thn)';
+      } else { // norma
+        pengurang = Math.round(b * (1 - TAX.NORMA));
+        pengurangLabel = `Norma Penghitungan (contoh: neto ${TAX.NORMA * 100}% × bruto — PER-17/PJ/2015)`;
+      }
+      const iu = metode === 'norma' ? 0 : angka(iuran);
+      const zk = angka(zakat);
+      const neto = Math.max(0, b - pengurang - iu - zk);
+      const pv = ptkpVal(ptkp);
+      const pkp = Math.max(0, neto - pv);
+      const prog = hitungProgresif(pkp);
+      hasil = { final: false, pengurang, pengurangLabel, iuran: iu, zakat: zk, neto, ptkp: pv, pkp, prog, pph: prog.total };
     }
   }
 
-  function pay() {
-    if (payRef.current) flyCoins(payRef.current, '#hud-city-fund', 9);
-    onDone({ tax: wiz.pph, correct: correctCount, totalQ, label: wiz.label });
+  // ----- perhitungan pisah harta -----
+  const bs = angka(brutoS), bi = angka(brutoI);
+  let pisah = null;
+  if (bs > 0 || bi > 0) {
+    const hit = (br, pid) => {
+      const bj = Math.min(br * TAX.BIAYA_JABATAN_RATE, TAX.BIAYA_JABATAN_MAX);
+      const pkp = Math.max(0, (br - bj) - ptkpVal(pid));
+      return hitungProgresif(pkp).total;
+    };
+    const pphS = hit(bs, ptkpS), pphI = hit(bi, ptkpI);
+    const brutoG = bs + bi;
+    const bjG = Math.min(brutoG * TAX.BIAYA_JABATAN_RATE, TAX.BIAYA_JABATAN_MAX);
+    const pkpG = Math.max(0, (brutoG - bjG) - ptkpVal('K0'));
+    const pphG = hitungProgresif(pkpG).total;
+    pisah = { pphS, pphI, total: pphS + pphI, gabung: pphG, selisih: (pphS + pphI) - pphG };
   }
 
-  return (
-    <Modal wide label={`Wizard Pajak — ${step.title}`}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-        <span className="chip navy">{wiz.label} · {BULAN[month - 1]}</span>
-        <span className="tiny">Langkah {stepIdx + 1}/{wiz.steps.length}</span>
-      </div>
-      <h2 style={{ fontSize: 25, marginBottom: 4 }}>{step.title}</h2>
-      <p style={{ fontSize: 14.5, color: 'var(--ink-soft)', fontWeight: 600, lineHeight: 1.5, marginBottom: 14 }}>{step.hint}</p>
+  const adaHasil = tab === 'normal' ? !!hasil : !!pisah;
+  const tabBtn = (id, label) => (
+    <Btn small variant={tab === id ? '' : 'ghost'} style={{ flex: 1 }} onClick={() => setTab(id)}>{label}</Btn>
+  );
 
-      {step.q && (
-        <div style={{ background: 'var(--bg)', border: '2px solid var(--line)', borderRadius: 16, padding: 16, marginBottom: 14 }}>
-          <p style={{ fontWeight: 800, fontSize: 15.5, marginBottom: 10 }}>
-            <span className="chip orange" style={{ marginRight: 8 }}>Tebak dulu!</span>{step.q.prompt}
-          </p>
-          <div style={{ display: 'grid', gap: 8 }}>
-            {step.q.o.map((o, i) => {
-              let cls = 'opt';
-              if (answered) {
-                if (i === step.q.a) cls += ' correct';
-                else if (i === chosen) cls += ' wrong';
-                else cls += ' dim';
-              }
-              return <button key={i} className={cls} onClick={() => answer(i)}>{o}</button>;
-            })}
+  return (
+    <div className="screen" data-screen-label="Simulasi Hitung PPh" style={{ maxWidth: 720 }}>
+      <div style={{ textAlign: 'center', margin: '8px 0 18px' }}>
+        <span className="chip orange">🧮 Simulasi Perhitungan PPh</span>
+        <h1 style={{ fontSize: 'clamp(26px, 5vw, 36px)', margin: '10px 0 6px', color: 'var(--navy-deep)' }}>Hitung PPh Terutangmu</h1>
+        <p style={{ fontWeight: 700, color: 'var(--ink-soft)' }}>
+          Peran: <b>{role.nama}</b> — isi penghasilan setahun, PPh terutang terhitung otomatis sesuai regulasi.
+        </p>
+      </div>
+
+      <div style={{ display: 'flex', gap: 8, marginBottom: 18 }}>
+        {tabBtn('normal', '📊 Tarif Progresif')}
+        {tabBtn('pisah', '💑 Pisah Harta / MT')}
+      </div>
+
+      {tab === 'normal' && (
+        <div>
+          <div className="card" style={{ padding: 20, marginBottom: 14 }}>
+            <FieldRp label="💰 Penghasilan Bruto Setahun (Rp)"
+              hint={metode === 'final' ? 'Masukkan total omzet usaha setahun (≤ Rp4,8 miliar)' : 'Total gaji / honorarium / omzet setahun sebelum pengurang'}
+              value={bruto} onChange={setBruto} />
+            {metode !== 'final' && <FieldPTKP label="👨‍👩‍👧 Status PTKP" value={ptkp} onChange={setPtkp} />}
+            {(metode === 'jabatan' || metode === 'pensiun') && (
+              <FieldRp label="🏦 Iuran Pensiun / JHT Setahun (Rp) — Opsional"
+                hint="Iuran ke dana pensiun resmi yang kamu bayar sendiri, dapat mengurangi bruto"
+                value={iuran} onChange={setIuran} placeholder="0 jika tidak ada" />
+            )}
+            {metode !== 'final' && (
+              <FieldRp label="🕌 Zakat Penghasilan (Rp) — Opsional"
+                hint="Zakat ke BAZNAS/LAZ resmi mengurangi penghasilan neto (UU HPP Ps. 9 ayat 1g)"
+                value={zakat} onChange={setZakat} placeholder="0 jika tidak ada" />
+            )}
           </div>
-          {answered && (
-            <p className="bounce-in" style={{ marginTop: 10, fontSize: 13.5, fontWeight: 700, color: chosen === step.q.a ? 'var(--green-deep)' : 'var(--red)' }}>
-              {chosen === step.q.a ? '✓ ' : '✗ Belum tepat. '}{step.q.ex}
-            </p>
+
+          {hasil && !hasil.final && <TarifVisual pkp={hasil.pkp} />}
+
+          {hasil && (
+            <div className="bounce-in">
+              <div className="card" style={{ padding: 22, marginBottom: 14, textAlign: 'center', background: 'var(--navy)', border: 'none' }}>
+                <p className="tiny" style={{ color: '#cfe0ef', textTransform: 'uppercase', letterSpacing: '0.08em' }}>PPh Terutang Setahun</p>
+                <p style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(28px, 5vw, 38px)', fontWeight: 700, color: 'var(--yellow)' }}>
+                  <CountUp to={hasil.pph} dur={600} />
+                </p>
+                <p className="tiny" style={{ color: '#cfe0ef' }}>
+                  {hasil.final ? 'PPh Final 0,5% dari Omzet (PP 23/2018)'
+                    : hasil.pph === 0 ? 'Penghasilan di bawah PTKP — tidak kena pajak, tapi tetap wajib lapor SPT!'
+                    : 'Tarif Progresif 5 Lapisan (UU HPP No. 7/2021)'}
+                </p>
+              </div>
+
+              <div className="card" style={{ padding: 18, marginBottom: 14 }}>
+                {hasil.final ? (
+                  <div style={{ display: 'grid', gap: 2 }}>
+                    <div className="calc-row" style={{ background: 'var(--bg)' }}><span>Omzet bruto setahun</span><span className="val">{rupiah(b)}</span></div>
+                    <div className="calc-row"><span>Tarif PPh Final UMKM</span><span className="val">0,5%</span></div>
+                    <div className="calc-row hint"><span>PPh Final dihitung langsung dari omzet — tanpa biaya pengurang, PTKP, maupun PKP.</span></div>
+                    <div className="calc-row total"><span>PPh Final terutang</span><span className="val">{rupiah(hasil.pph)}</span></div>
+                  </div>
+                ) : (
+                  <div style={{ display: 'grid', gap: 2 }}>
+                    <div className="calc-row" style={{ background: 'var(--bg)' }}><span>Penghasilan Bruto</span><span className="val">{rupiah(b)}</span></div>
+                    <div className="calc-row minus"><span>{hasil.pengurangLabel}</span><span className="val">−{rupiah(hasil.pengurang).slice(2)}</span></div>
+                    {hasil.iuran > 0 && <div className="calc-row minus"><span>Iuran Pensiun / JHT</span><span className="val">−{rupiah(hasil.iuran).slice(2)}</span></div>}
+                    {hasil.zakat > 0 && <div className="calc-row minus"><span>Zakat Penghasilan (pengurang neto)</span><span className="val">−{rupiah(hasil.zakat).slice(2)}</span></div>}
+                    <div className="calc-row" style={{ background: 'var(--bg)' }}><span>Penghasilan Neto</span><span className="val">{rupiah(hasil.neto)}</span></div>
+                    <div className="calc-row minus"><span>PTKP ({TAX.PTKP.find((p) => p.id === ptkp).label.split(' — ')[0]})</span><span className="val">−{rupiah(hasil.ptkp).slice(2)}</span></div>
+                    <div className="calc-row" style={{ background: 'var(--bg)' }}><span>PKP (Penghasilan Kena Pajak)</span><span className="val">{rupiah(hasil.pkp)}</span></div>
+                    {hasil.prog.rows.map((r, i) => (
+                      <div key={i} className="calc-row"><span>Lapisan {i + 1} — {Math.round(r.tarif * 100)}% × {rupiah(r.dasar)}</span><span className="val">{rupiah(r.pajak)}</span></div>
+                    ))}
+                    <div className="calc-row total"><span>PPh Terutang</span><span className="val">{rupiah(hasil.pph)}</span></div>
+                  </div>
+                )}
+              </div>
+
+              <div style={{ background: '#faf0d2', border: '2px dashed var(--yellow-deep)', borderRadius: 14, padding: '13px 16px', marginBottom: 16 }}>
+                <p style={{ fontSize: 13.5, fontWeight: 700, color: '#93702a', lineHeight: 1.55 }}>
+                  💡 <b>Catatan Simulasi:</b> angka bersifat ilustratif. Biaya jabatan = 5% × bruto (maks Rp6 juta/tahun).
+                  Zakat ke BAZNAS/LAZ resmi mengurangi penghasilan neto. Untuk perhitungan & pelaporan resmi, gunakan <b>Coretax DJP</b>.
+                </p>
+              </div>
+            </div>
           )}
         </div>
       )}
 
-      {showRows && (
-        <div style={{ display: 'grid', gap: 2, marginBottom: 18 }}>
-          {step.rows.map((r, i) => (
-            <div key={i} className={`calc-row ${r.cls || ''}`} style={{ animationDelay: `${i * 0.09}s` }}>
-              <span>{r.label}</span>
-              {r.val ? <span className="val">{r.val}</span> : null}
+      {tab === 'pisah' && (
+        <div>
+          <div style={{ background: '#dde8f2', border: '2px solid var(--navy)', borderRadius: 14, padding: '13px 16px', marginBottom: 14 }}>
+            <p style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--navy-deep)', lineHeight: 1.6 }}>
+              💑 <b>Pisah Harta / Memilih Terpisah (MT) — UU HPP Pasal 8 ayat (2):</b> berlaku jika suami-istri punya
+              perjanjian pisah harta tertulis, ATAU istri memilih menjalankan kewajiban pajaknya sendiri.
+              Masing-masing membuat SPT dengan NPWP berbeda.
+            </p>
+          </div>
+          <div className="card" style={{ padding: 20, marginBottom: 14 }}>
+            <FieldRp label="👔 Penghasilan Bruto Suami Setahun (Rp)" value={brutoS} onChange={setBrutoS} placeholder="Contoh: 150000000" />
+            <FieldPTKP label="Status PTKP Suami (tanggungan anak biasanya di pihak suami)" value={ptkpS} onChange={setPtkpS}
+              opsi={TAX.PTKP.filter((p) => p.id !== 'K0')} />
+            <FieldRp label="👗 Penghasilan Bruto Istri Setahun (Rp)" value={brutoI} onChange={setBrutoI} placeholder="Contoh: 90000000" />
+            <FieldPTKP label="Status PTKP Istri (umumnya PTKP pribadi TK/0)" value={ptkpI} onChange={setPtkpI}
+              opsi={TAX.PTKP.filter((p) => p.id === 'TK0' || p.id === 'K0' || p.id === 'K1')} />
+          </div>
+
+          {pisah && (
+            <div className="bounce-in">
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 14 }}>
+                <div className="card" style={{ padding: 16, textAlign: 'center', background: 'var(--navy)', border: 'none' }}>
+                  <p className="tiny" style={{ color: '#cfe0ef' }}>PPh Suami</p>
+                  <p style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 700, color: 'var(--yellow)' }}>{rupiah(pisah.pphS)}</p>
+                </div>
+                <div className="card" style={{ padding: 16, textAlign: 'center', background: 'var(--green-deep)', border: 'none' }}>
+                  <p className="tiny" style={{ color: '#d9ead9' }}>PPh Istri</p>
+                  <p style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 700, color: 'var(--yellow)' }}>{rupiah(pisah.pphI)}</p>
+                </div>
+              </div>
+              <div className="card" style={{ padding: 18, marginBottom: 14 }}>
+                <div style={{ display: 'grid', gap: 2 }}>
+                  <div className="calc-row total"><span>Total PPh Suami + Istri</span><span className="val">{rupiah(pisah.total)}</span></div>
+                  <div className="calc-row" style={{ background: 'var(--bg)' }}><span>Perbandingan jika digabung (K/0)</span><span className="val">{rupiah(pisah.gabung)}</span></div>
+                  <div className="calc-row"><span>Selisih (pisah vs gabung)</span>
+                    <span className="val" style={{ color: pisah.selisih > 0 ? 'var(--red)' : 'var(--green-deep)' }}>
+                      {pisah.selisih > 0 ? `+${rupiah(pisah.selisih).slice(2)} lebih besar jika pisah` : pisah.selisih < 0 ? `${rupiah(pisah.selisih)} lebih hemat jika pisah` : 'Sama'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div style={{ background: '#dde8f2', borderRadius: 14, padding: '13px 16px', marginBottom: 16 }}>
+                <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--navy-deep)', lineHeight: 1.55 }}>
+                  📌 <b>Catatan:</b> saat pisah harta/MT, tanggungan anak hanya diakui pada salah satu pihak (biasanya suami).
+                  Istri memakai PTKP pribadi kecuali ada kesepakatan lain. Dasar hukum: UU HPP No. 7/2021 Pasal 8 ayat (2).
+                </p>
+              </div>
             </div>
-          ))}
+          )}
         </div>
       )}
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-        <StepDots total={wiz.steps.length} current={stepIdx} />
-        {step.pay ? (
-          showRows && (
-            <span ref={payRef}>
-              <Btn variant="green" big onClick={pay}>
-                {wiz.pph > 0 ? `Bayar ${rupiah(wiz.pph)}` : 'Lapor Nihil'}
-              </Btn>
-            </span>
-          )
-        ) : (
-          <Btn variant="navy" onClick={next} disabled={step.q && !answered}>Lanjut →</Btn>
-        )}
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+        <Btn variant="ghost" onClick={onBack}>← Menu</Btn>
+        <Btn variant="green" disabled={!adaHasil && !g.hitungDone} onClick={() => onDone(adaHasil)} className={adaHasil && !g.hitungDone ? 'pulse' : ''}>
+          {g.hitungDone ? 'Selesai →' : `Simpan Hasil Simulasi (+${POIN.HITUNG} Poin) →`}
+        </Btn>
       </div>
-    </Modal>
+    </div>
   );
 }
 
-Object.assign(window, { TaxWizard, buildWizardSteps });
+Object.assign(window, { SimulasiScreen, TarifVisual });

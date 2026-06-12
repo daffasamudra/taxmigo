@@ -285,7 +285,7 @@ function CityScape({ built = 0, placedB, decor = [], pending = null, onPlace, he
   React.useEffect(() => {
     const el = wrapRef.current; if (!el) return;
     const fit = () => {
-      const z = Math.max(0.45, Math.min(1.2, (el.clientWidth - 16) / PXW.w));
+      const z = Math.max(0.45, Math.min(1.2, el.clientWidth / PXW.w));
       fitRef.current = z;
       setCam((c) => (c.auto ? { x: 0, y: 0, z, auto: true } : c));
     };
@@ -461,10 +461,11 @@ function CityScape({ built = 0, placedB, decor = [], pending = null, onPlace, he
         <div style={{ position: 'absolute', width: 20, height: 10, animation: 'birdGlide 30s linear 2s infinite' }}><Spr s={bird} /></div>
         <div style={{ position: 'absolute', width: 20, height: 10, animation: 'birdGlide 44s linear 17s infinite', transform: 'scale(0.7)' }}><Spr s={bird} /></div>
 
-        {/* tanah: rumput + trotoar + jalan */}
-        <div style={{ position: 'absolute', left: 0, top: base - 6, width: PXW.w, height: 20, backgroundImage: `url(${g.url})`, backgroundSize: '32px 20px', backgroundRepeat: 'repeat-x', imageRendering: 'pixelated' }}></div>
-        <div style={{ position: 'absolute', left: 0, top: base + 14, width: PXW.w, height: 16, backgroundImage: `url(${sw.url})`, backgroundSize: '32px 16px', backgroundRepeat: 'repeat-x', imageRendering: 'pixelated' }}></div>
-        <div style={{ position: 'absolute', left: 0, top: base + 30, width: PXW.w, height: 60, backgroundImage: `url(${rd.url})`, backgroundSize: '48px 60px', backgroundRepeat: 'repeat-x', imageRendering: 'pixelated' }}></div>
+        {/* tanah: rumput + trotoar + jalan — diperpanjang melewati batas dunia
+            agar tepi peta tak pernah terlihat terpotong di panel selebar apa pun */}
+        <div style={{ position: 'absolute', left: -2048, top: base - 6, width: PXW.w + 4096, height: 20, backgroundImage: `url(${g.url})`, backgroundSize: '32px 20px', backgroundRepeat: 'repeat-x', imageRendering: 'pixelated' }}></div>
+        <div style={{ position: 'absolute', left: -2048, top: base + 14, width: PXW.w + 4096, height: 16, backgroundImage: `url(${sw.url})`, backgroundSize: '32px 16px', backgroundRepeat: 'repeat-x', imageRendering: 'pixelated' }}></div>
+        <div style={{ position: 'absolute', left: -2048, top: base + 30, width: PXW.w + 4096, height: 60, backgroundImage: `url(${rd.url})`, backgroundSize: '48px 60px', backgroundRepeat: 'repeat-x', imageRendering: 'pixelated' }}></div>
 
         {objects}
 

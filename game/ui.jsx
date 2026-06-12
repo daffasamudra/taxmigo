@@ -157,6 +157,30 @@ function RoleGlyph({ icon, color, size = 64 }) {
       <div style={{ position: 'absolute', left: 50 * s, top: 8 * s, width: 3.5 * s, height: 8 * s, background: '#d9a430', borderRadius: 2 * s, transform: 'rotate(30deg)' }}></div>
     </div>
   );
+  if (icon === 'cross') return ( // tenaga ahli — tas medis dengan palang
+    <div style={wrap}>
+      <div style={{ position: 'absolute', left: 10 * s, top: 20 * s, width: 44 * s, height: 32 * s, background: color, borderRadius: 8 * s }}></div>
+      <div style={{ position: 'absolute', left: 25 * s, top: 12 * s, width: 14 * s, height: 11 * s, border: `${4 * s}px solid ${color}`, borderBottom: 'none', borderRadius: `${6 * s}px ${6 * s}px 0 0` }}></div>
+      <div style={{ position: 'absolute', left: 28.5 * s, top: 27 * s, width: 7 * s, height: 19 * s, background: '#fffdf4', borderRadius: 2 * s }}></div>
+      <div style={{ position: 'absolute', left: 22.5 * s, top: 33 * s, width: 19 * s, height: 7 * s, background: '#fffdf4', borderRadius: 2 * s }}></div>
+    </div>
+  );
+  if (icon === 'rings') return ( // pisah harta — sepasang cincin
+    <div style={wrap}>
+      <div style={{ position: 'absolute', left: 9 * s, top: 22 * s, width: 26 * s, height: 26 * s, border: `${6 * s}px solid ${color}`, borderRadius: '50%' }}></div>
+      <div style={{ position: 'absolute', left: 30 * s, top: 22 * s, width: 26 * s, height: 26 * s, border: `${6 * s}px solid #d9a430`, borderRadius: '50%' }}></div>
+      <div style={{ position: 'absolute', left: 18 * s, top: 12 * s, width: 9 * s, height: 9 * s, background: '#f2c14e', borderRadius: 2.5 * s, transform: 'rotate(45deg)' }}></div>
+    </div>
+  );
+  if (icon === 'cane') return ( // pensiunan — kursi santai & tongkat
+    <div style={wrap}>
+      <div style={{ position: 'absolute', left: 12 * s, top: 14 * s, width: 8 * s, height: 36 * s, background: color, borderRadius: 5 * s }}></div>
+      <div style={{ position: 'absolute', left: 12 * s, top: 32 * s, width: 32 * s, height: 8 * s, background: color, borderRadius: 4 * s }}></div>
+      <div style={{ position: 'absolute', left: 38 * s, top: 32 * s, width: 7 * s, height: 18 * s, background: color, borderRadius: 4 * s }}></div>
+      <div style={{ position: 'absolute', left: 48 * s, top: 16 * s, width: 5 * s, height: 34 * s, background: '#d9a430', borderRadius: 3 * s, transform: 'rotate(8deg)' }}></div>
+      <div style={{ position: 'absolute', left: 44 * s, top: 12 * s, width: 11 * s, height: 5 * s, background: '#d9a430', borderRadius: 3 * s }}></div>
+    </div>
+  );
   return <div style={{ ...wrap, background: color, borderRadius: 14 }}></div>;
 }
 
